@@ -85,7 +85,7 @@ const LABEL_CODES = {
   "jamon": "h", "tocino": "t", "parmesano-polvo": "x polvo",
   "pimiento": "g", "pina": "n", "queso-parmesano": "x",
   "queso-cheddar": "d", "queso-crema": "z", "salami": "L",
-  "palitos-queso": "p queso", "champiñon": "m", "hierbas-finas": "HERV"
+  "palitos-queso": "p queso", "champiñon": "m", "hierbas-finas": "H. F."
 };
 
 /* Ajustes del carrito */
