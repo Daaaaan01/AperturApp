@@ -321,7 +321,7 @@ function renderLabel(spec) {
   /* Igual que la etiqueta real:
      línea 1 = fecha de apertura + (U) uso o (A) cooler/secos
      línea 2 = "Fecha:" fecha de caducidad + (C)
-     abajo   = hora de apertura */
+     abajo   = hora de apertura (sin "Removable") */
   const dateRow = (label, date, mark) => {
     const row = el("div", "pl-row pl-datewrap");
     row.append(el("span", "pl-lab", label));
@@ -331,7 +331,7 @@ function renderLabel(spec) {
     return row;
   };
   root.append(days, prod, dateRow("", spec.open, spec.mark), dateRow("Fecha:", spec.expiry, "C"),
-    el("div", "pl-hand pl-time", labelTime(spec.time)), el("span", "pl-rem", "Removable"));
+    el("div", "pl-hand pl-time", labelTime(spec.time)));
   return root;
 }
 
