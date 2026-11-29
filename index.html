@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="AperturApp">
   <meta name="format-detection" content="telephone=no">
   <title>Control de aperturas</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <main class="app">
@@ -108,6 +108,8 @@
         <input id="userName" type="text" class="text-input" placeholder="Ej. Juan" autocomplete="off" maxlength="40">
         <label class="days-label">Días de apertura</label>
         <div id="newUserDays" class="day-chips"></div>
+        <label class="days-label">Color</label>
+        <div id="newUserColors" class="color-swatches"></div>
         <button id="addUserBtn" class="primary-btn" type="button">Agregar usuario</button>
       </section>
 
@@ -133,77 +135,23 @@
     </section>
 
     <section id="carritoTab" class="tab-panel hidden">
-      <section class="card opening-card">
+      <div id="lockNote" class="lock-note hidden">🔒 Bloqueado: solo se muestran las etiquetas. Toca “Bloqueado” arriba para volver a editar.</div>
+      <section class="card cart-users-card">
         <div class="section-title">
           <div>
-            <h2>Carrito de apertura</h2>
-            <p>Los mínimos cambian en viernes, sábado y domingo. Marca “¿Agregar a cooler/secos?” para crear también esas etiquetas. En productos con CP escribe la caducidad del proveedor.</p>
+            <h2>Carrito por usuario</h2>
+            <p id="cartHint"></p>
           </div>
         </div>
-        <label for="cartOpeningDate">Día de apertura</label>
-        <input id="cartOpeningDate" type="date">
-        <label for="cartOpeningTime" class="time-label">Hora de apertura</label>
-        <input id="cartOpeningTime" type="time">
-        <div class="quick-actions">
-          <button class="secondary-btn" data-cart-offset="0">Hoy</button>
-          <button class="secondary-btn" data-cart-offset="-1">Ayer</button>
-          <button class="secondary-btn" data-cart-offset="1">Mañana</button>
-        </div>
-        <div class="day-info">
-          <span id="dayTypePill" class="day-pill">—</span>
-          <span id="openerInfo" class="opener-info"></span>
-        </div>
+        <div id="cartUserChips" class="user-chips"></div>
       </section>
-
-      <section class="card">
-        <div class="cart-topline">
-          <div>
-            <h2>Ingredientes mínimos</h2>
-            <p id="cartCountSummary">Etiquetas de inicio</p>
-          </div>
-          <div class="topline-btns">
-            <button id="editMinBtn" class="secondary-btn compact-btn" type="button">Editar mínimos</button>
-            <button id="resetCartBtn" class="secondary-btn compact-btn" type="button">Restablecer</button>
-          </div>
-        </div>
-        <div class="search-wrap">
-          <span>⌕</span>
-          <input id="cartSearch" type="search" placeholder="Buscar en el carrito..." autocomplete="off">
-        </div>
-        <div id="minEditor" class="min-editor hidden">
-          <div class="min-editor-head"><span>Producto</span><span>Lun–Jue</span><span>Vie–Dom</span></div>
-          <div id="minEditorList"></div>
-          <p class="minimum-footnote">Los cambios se guardan en este iPad y se aplican al carrito del día actual.</p>
-        </div>
-        <div id="cartOneList" class="cart-list"></div>
-        <p class="minimum-footnote">Las cantidades son unidades/porciones a preparar, no bolsas cerradas. Ajusta cada cantidad según la apertura real.</p>
-      </section>
-
-      <section class="card summary-card">
-        <div class="section-title">
-          <div>
-            <h2>Resumen de etiquetas</h2>
-            <p>Así se ven las etiquetas: la blanca (A/U) y la de día de la semana, agrupadas por fecha de caducidad.</p>
-          </div>
-        </div>
-        <div id="lockNote" class="lock-note hidden">🔒 Bloqueado: solo se muestran las etiquetas. Toca “Bloqueado” arriba para volver a editar.</div>
-        <div id="lockedInfo" class="locked-info hidden"></div>
-        <div class="label-total-row three">
-          <div><span>Etiquetas de inicio</span><strong id="labelTotal">0</strong></div>
-          <div><span>Etiquetas cooler/secos</span><strong id="coolerLabelTotal">0</strong></div>
-          <div><span>Ingredientes seleccionados</span><strong id="cartSelectedTotal">0</strong></div>
-        </div>
-        <div id="labelSummary" class="label-summary"></div>
-        <div id="manualLabelSummary" class="manual-label-summary hidden"></div>
-        <button id="copyLabelsBtn" class="primary-btn">Copiar resumen de etiquetas</button>
-        <p class="minimum-footnote">Los productos con CP o datos incompletos se muestran aparte para revisar su procedimiento. Los de 8 horas conservan la fecha de apertura; si cruzan medianoche, se indica “+1 día” junto a la hora límite.</p>
-      </section>
+      <div id="cartPanels" class="cart-panels"></div>
     </section>
 
     <footer>
   
     </footer>
   </main>
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>

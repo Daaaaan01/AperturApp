@@ -754,7 +754,6 @@ button, .tab, .day-chip, .qty-btn { touch-action: manipulation; user-select: non
   margin-bottom: 14px; padding: 10px 12px; border-radius: 12px;
   background: var(--red-soft); color: var(--red); font-size: 13px; font-weight: 700; line-height: 1.4;
 }
-.is-locked .cart-item { opacity: .92; }
 button:disabled, input:disabled { opacity: .55; cursor: not-allowed; }
 
 .day-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
@@ -833,14 +832,6 @@ button:disabled, input:disabled { opacity: .55; cursor: not-allowed; }
   .card { padding: 22px; }
   input[type="date"], input[type="time"], .search-wrap input, .text-input, .cp-date { min-height: 54px; }
 }
-@media (min-width: 1000px) {
-  .tab-panel#carritoTab { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 0 18px; align-items: start; }
-  .tab-panel#carritoTab.hidden { display: none; }
-  #carritoTab > section:nth-child(1) { grid-column: 2; grid-row: 1; }
-  #carritoTab > section:nth-child(2) { grid-column: 1; grid-row: 1 / span 2; }
-  #carritoTab > section:nth-child(3) { grid-column: 2; grid-row: 2; }
-  #carritoTab .cart-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 /* iOS no hace zoom en campos de 16px+ */
 input, select, textarea { font-size: 16px; }
 
@@ -877,8 +868,40 @@ input, select, textarea { font-size: 16px; }
   #usuariosTab > #userDetail { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 12px; }
 }
 
-/* ===== v5: carrito bloqueado = solo etiquetas ===== */
-#carritoTab.is-locked > section:not(.summary-card) { display: none; }
-#carritoTab.is-locked { display: block; }
-#carritoTab.is-locked .summary-card { grid-column: auto; grid-row: auto; }
+
+
+/* ===== v6: color por usuario y carritos lado a lado ===== */
 .locked-info { margin-bottom: 12px; font-size: 14px; font-weight: 750; color: var(--text); }
+.warn-note { margin-bottom: 12px; padding: 9px 12px; border-radius: 11px; background: var(--orange-soft); color: var(--orange); font-size: 13px; font-weight: 800; }
+.color-swatches { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.swatch { width: 42px; height: 42px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+.swatch.on { box-shadow: 0 0 0 3px var(--text); }
+.user-card { border-left: 8px solid var(--uc, var(--border)); }
+.user-card .color-swatches { margin: 12px 0 0; }
+.user-detail { border-top: 8px solid var(--uc, var(--primary)); }
+.week-name { padding-left: 6px; border-left: 5px solid #d1d5db; text-align: left; }
+.user-dot { display: inline-block; width: 16px; height: 16px; flex: 0 0 auto; border-radius: 50%; background: var(--uc, #6b7280); }
+.user-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.user-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px;
+  border: 2px solid var(--border); border-radius: 999px; background: #fff; color: var(--text);
+  font-size: 15px; font-weight: 750; cursor: pointer;
+}
+.user-chip.on { border-color: var(--uc); background: color-mix(in srgb, var(--uc) 14%, #fff); }
+.cart-panels { display: grid; gap: 18px; align-items: start; }
+.cart-panel { min-width: 0; border-top: 8px solid var(--uc, var(--primary)); border-radius: var(--radius); }
+.cart-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 2px; }
+.cart-panel-head strong { font-size: 22px; }
+.cp-days { color: var(--muted); font-size: 14px; font-weight: 700; }
+.cart-panel.is-locked .panel-edit { display: none; }
+.cart-panel .cart-list { grid-template-columns: 1fr; }
+.quick-actions { flex-wrap: wrap; }
+@media (min-width: 1000px) {
+  .cart-panels.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cart-panels:not(.two) .cart-panel { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr); gap: 0 18px; align-items: start; }
+  .cart-panels:not(.two) .cart-panel-head { grid-column: 1 / -1; }
+  .cart-panels:not(.two) .cart-panel.is-locked { display: block; }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  .cart-panel .cart-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

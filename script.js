@@ -156,7 +156,9 @@ const MINIMOS = [
   { name: "Mango Habanero", id: "mango-habanero", min: 1 },
   { name: "Canela", id: "canela", min: 2 },
   { name: "Spicy", id: "spicy-lemon", min: 2 },
-  { name: "Espolvoreado para pizza", id: "espolvoreado", min: 2 }
+  { name: "Espolvoreado para pizza", id: "espolvoreado", min: 2 },
+  { name: "Hierbas finas", id: "hierbas-finas", min: 1 },
+  { name: "Albahaca", id: "albahaca", min: 1 }
 ];
 
 /*
@@ -167,35 +169,23 @@ const MINIMOS = [
 */
 MINIMOS.forEach(i => { if (i.we == null) i.we = i.min; });
 
-const cartOpeningDateInput = document.getElementById("cartOpeningDate");
-const cartSearchInput = document.getElementById("cartSearch");
-const cartOneList = document.getElementById("cartOneList");
-const cartCountSummary = document.getElementById("cartCountSummary");
-const resetCartBtn = document.getElementById("resetCartBtn");
-const labelTotal = document.getElementById("labelTotal");
-const cartSelectedTotal = document.getElementById("cartSelectedTotal");
-const labelSummary = document.getElementById("labelSummary");
-const manualLabelSummary = document.getElementById("manualLabelSummary");
-const copyLabelsBtn = document.getElementById("copyLabelsBtn");
-const cartOpeningTimeInput = document.getElementById("cartOpeningTime");
 const openingTimeInput = document.getElementById("openingTime");
 const fechadoLabels = document.getElementById("fechadoLabels");
-const coolerLabelTotal = document.getElementById("coolerLabelTotal");
 const lockBtn = document.getElementById("lockBtn");
 const lockNote = document.getElementById("lockNote");
-const lockedInfo = document.getElementById("lockedInfo");
-const dayTypePill = document.getElementById("dayTypePill");
-const openerInfo = document.getElementById("openerInfo");
-const editMinBtn = document.getElementById("editMinBtn");
-const minEditor = document.getElementById("minEditor");
-const minEditorList = document.getElementById("minEditorList");
 const userNameInput = document.getElementById("userName");
 const addUserBtn = document.getElementById("addUserBtn");
 const userListEl = document.getElementById("userList");
 const weekOverview = document.getElementById("weekOverview");
 const noUsers = document.getElementById("noUsers");
+const cartUserChips = document.getElementById("cartUserChips");
+const cartPanels = document.getElementById("cartPanels");
+const cartHint = document.getElementById("cartHint");
 
-const CART_STORAGE_KEY = "dominos-apertura-carrito-v3";
+const CART_STORAGE_KEY = "dominos-apertura-carrito-v4";   // clave: usuario|fecha
+const PANEL_KEY = "dominos-paneles-v1";
+const ACTIVE_KEY = "dominos-carrito-usuarios-v1";
+const USER_COLORS = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899"];
 const MIN_STORAGE_KEY = "dominos-minimos-v1";
 const USERS_STORAGE_KEY = "dominos-usuarios-v1";
 const LOCK_STORAGE_KEY = "dominos-lock-v1";
@@ -225,7 +215,6 @@ function saveMinimums() {
   MINIMOS.forEach(i => out[i.name] = { min: i.min, we: i.we });
   storeSet(MIN_STORAGE_KEY, out);
 }
-let cartState = { date: null, items: {} };
 
 const DAY_SHORT = ["Dom", "Lun", "Mar", "Mie", "Jue", "Vie", "Sab"];
 const DAY_FULL = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
@@ -336,22 +325,23 @@ function renderLabel(spec) {
   return root;
 }
 
-/* ---------- estado del carrito ---------- */
+/* ---------- carrito por usuario ---------- */
 function defaultQty(item, ds) { return isWeekendDate(ds) ? item.we : item.min; }
+const cartKey = (uid, ds) => `${uid}|${ds}`;
 
-function freshCart(ds) {
+function freshItems(ds) {
   const items = {};
   MINIMOS.forEach(i => items[i.name] = { qty: defaultQty(i, ds), cooler: false, coolerQty: 1, cpDate: "" });
-  return { date: ds, items };
+  return items;
 }
-function loadCart(ds) {
-  const cart = freshCart(ds);
-  const saved = storeGet(CART_STORAGE_KEY, {})[ds];
+function loadItems(uid, ds) {
+  const items = freshItems(ds);
+  const saved = storeGet(CART_STORAGE_KEY, {})[cartKey(uid, ds)];
   if (saved && saved.items) {
     MINIMOS.forEach(i => {
       const v = saved.items[i.name];
       if (!v) return;
-      cart.items[i.name] = {
+      items[i.name] = {
         qty: Math.max(MIN_FLOOR, Number(v.qty) || defaultQty(i, ds)),
         cooler: !!v.cooler,
         coolerQty: Math.max(1, Number(v.coolerQty) || 1),
@@ -359,86 +349,45 @@ function loadCart(ds) {
       };
     });
   }
-  return cart;
+  return items;
 }
-/* Cada día guarda su propio carrito: cambiar de fecha ya no borra lo capturado */
-function saveCart() {
-  if (!cartState.date) return;
+/* Cada usuario guarda su propio carrito por día */
+function saveItems(uid, ds, items) {
+  if (!ds) return;
   const all = storeGet(CART_STORAGE_KEY, {});
-  all[cartState.date] = { items: cartState.items };
-  Object.keys(all).sort().slice(0, -21).forEach(k => delete all[k]);
+  all[cartKey(uid, ds)] = { items };
+  Object.keys(all).sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1])).slice(0, -90).forEach(k => delete all[k]);
   storeSet(CART_STORAGE_KEY, all);
 }
-function refreshCart() {
-  if (cartOpeningDateInput.value && cartState.date !== cartOpeningDateInput.value) {
-    cartState = loadCart(cartOpeningDateInput.value);
-  }
-  renderCart();
-  renderLabelSummary();
+function purgeUserData(uid) {
+  const all = storeGet(CART_STORAGE_KEY, {});
+  Object.keys(all).forEach(k => { if (k.startsWith(uid + "|")) delete all[k]; });
+  storeSet(CART_STORAGE_KEY, all);
+  const meta = storeGet(PANEL_KEY, {});
+  delete meta[uid];
+  storeSet(PANEL_KEY, meta);
 }
-function resetCartToMinimums() {
-  if (locked) return;
-  cartState = freshCart(cartOpeningDateInput.value);
-  saveCart();
-  renderCart();
-  renderLabelSummary();
-}
-function cartChanged() { saveCart(); renderCart(); renderLabelSummary(); }
 
 /* ---------- bloqueo ---------- */
-function syncLockDisabled() {
-  document.querySelectorAll(
-    "#carritoTab .cart-item button, #carritoTab .cart-item input, #minEditor button, [data-cart-offset], #cartOpeningDate, #cartOpeningTime, #resetCartBtn, #editMinBtn"
-  ).forEach(n => { n.disabled = locked || n.dataset.alwaysOff === "1"; });
-}
-function updateLockedInfo() {
-  const ds = cartOpeningDateInput.value;
-  if (!ds) { lockedInfo.textContent = ""; return; }
-  const names = usersForDay(dayIndex(ds)).map(u => u.name);
-  lockedInfo.textContent = `Apertura: ${formatDate(ds)} ${labelTime(cartOpeningTimeInput.value)}` + (names.length ? ` · Abre: ${names.join(", ")}` : "");
-}
 function applyLock() {
   lockBtn.textContent = locked ? "🔒 Bloqueado" : "🔓 Bloquear";
   lockBtn.classList.toggle("is-locked", locked);
   lockBtn.setAttribute("aria-pressed", String(locked));
   lockNote.classList.toggle("hidden", !locked);
-  lockedInfo.classList.toggle("hidden", !locked);
-  updateLockedInfo();
-  document.getElementById("carritoTab").classList.toggle("is-locked", locked);
-  syncLockDisabled();
+  panels.forEach(p => { p.root.classList.toggle("is-locked", locked); p.renderHead(); });
 }
 function toggleLock() {
   locked = !locked;
   storeSet(LOCK_STORAGE_KEY, locked);
-  if (locked && cartState.date) saveCart();
+  if (locked) panels.forEach(p => p.save());
   applyLock();
 }
 
-/* ---------- editor de mínimos ---------- */
+/* ---------- mínimos (compartidos por todos los carritos) ---------- */
 function setMinimum(item, key, value) {
   item[key] = value;
   saveMinimums();
-  const weekendNow = !!(cartOpeningDateInput.value && isWeekendDate(cartOpeningDateInput.value));
-  if ((key === "we") === weekendNow && cartState.items[item.name]) {
-    cartState.items[item.name].qty = value;
-    saveCart();
-  }
-  renderMinEditor();
-  renderCart();
-  renderLabelSummary();
-}
-function renderMinEditor() {
-  minEditorList.innerHTML = "";
-  MINIMOS.forEach(item => {
-    const row = el("div", "min-editor-row");
-    row.append(
-      el("span", "min-editor-name", item.name),
-      stepper(item.min, 1, v => setMinimum(item, "min", v), `mínimo entre semana de ${item.name}`),
-      stepper(item.we, 1, v => setMinimum(item, "we", v), `mínimo de fin de semana de ${item.name}`)
-    );
-    minEditorList.append(row);
-  });
-  syncLockDisabled();
+  panels.forEach(p => p.applyMinimum(item, key, value));
 }
 
 /* ---------- usuarios ---------- */
@@ -475,7 +424,7 @@ function dbAll() {
 function normalizeUser(u) {
   const stock = {};
   STOCK_KEYS.forEach(k => stock[k] = Math.max(0, Number(u.stock && u.stock[k]) || 0));
-  return { id: String(u.id), name: u.name || "Sin nombre", days: (u.days || []).map(Number), stock, deducted: u.deducted || {} };
+  return { id: String(u.id), name: u.name || "Sin nombre", days: (u.days || []).map(Number), color: USER_COLORS.includes(u.color) ? u.color : "", stock, deducted: u.deducted || {} };
 }
 async function loadUsers() {
   idb = await openDB();
@@ -485,6 +434,7 @@ async function loadUsers() {
     if (legacy.length) { list = legacy; }
   }
   users = (list || []).map(normalizeUser);
+  users.forEach((u, i) => { if (!u.color) u.color = USER_COLORS[i % USER_COLORS.length]; });
   if (users.length && idb) saveUsers();
 }
 function saveUsers() {
@@ -499,8 +449,8 @@ function saveUsers() {
 }
 
 /* ---------- etiquetas necesarias para una apertura ---------- */
-function labelNeeds(ds) {
-  const cart = loadCart(ds);            // carrito guardado de ese día, o los mínimos del día
+function labelNeeds(uid, ds) {
+  const cart = { items: loadItems(uid, ds) };   // carrito de ESE usuario ese día, o los mínimos del día
   const need = {};
   STOCK_KEYS.forEach(k => need[k] = 0);
   let skipped = 0;
@@ -527,7 +477,7 @@ function nextOpening(user) {
 function userStatus(user) {
   const ds = nextOpening(user);
   if (!ds) return null;
-  const { need, skipped } = labelNeeds(ds);
+  const { need, skipped } = labelNeeds(user.id, ds);
   const short = {};
   let shortTotal = 0, needTotal = 0, haveTotal = 0;
   STOCK_KEYS.forEach(k => {
@@ -540,6 +490,26 @@ function daysUntil(ds) { return Math.round((parseLocalDate(ds) - parseLocalDate(
 
 function usersForDay(di) { return users.filter(u => u.days.includes(di)); }
 let newDays = new Set();
+let newColor = USER_COLORS[0];
+
+function colorSwatches(selected, onPick, id) {
+  const box = el("div", "color-swatches");
+  if (id) box.id = id;
+  USER_COLORS.forEach(col => {
+    const b = el("button", "swatch" + (col === selected ? " on" : ""));
+    b.type = "button";
+    b.style.background = col;
+    b.setAttribute("aria-label", `Color ${col}`);
+    b.setAttribute("aria-pressed", String(col === selected));
+    b.addEventListener("click", () => onPick(col));
+    box.append(b);
+  });
+  return box;
+}
+function renderNewUserColors() {
+  document.getElementById("newUserColors").replaceWith(colorSwatches(newColor, c => { newColor = c; renderNewUserColors(); }, "newUserColors"));
+}
+function nextFreeColor() { return USER_COLORS.find(c => !users.some(u => u.color === c)) || USER_COLORS[users.length % USER_COLORS.length]; }
 
 function dayChips(selected, onToggle, id) {
   const box = el("div", "day-chips");
@@ -564,13 +534,15 @@ function addUser() {
   const name = userNameInput.value.trim();
   if (!name) { userNameInput.focus(); return; }
   if (!newDays.size) { alert("Marca al menos un día de apertura."); return; }
-  const nu = normalizeUser({ id: String(Date.now()), name, days: [...newDays].sort() });
+  const nu = normalizeUser({ id: String(Date.now()), name, days: [...newDays].sort(), color: newColor });
   users.push(nu);
   selectedUserId = nu.id;
   saveUsers();
   userNameInput.value = "";
   newDays = new Set();
+  newColor = nextFreeColor();
   renderNewUserDays();
+  renderNewUserColors();
   renderUsers();
   updateDayInfo();
 }
@@ -580,7 +552,7 @@ function renderUsers() {
     const cell = el("div", "week-cell");
     cell.append(el("strong", "", DAY_SHORT[i]));
     const names = usersForDay(i);
-    if (names.length) names.forEach(u => cell.append(el("span", "week-name", u.name)));
+    if (names.length) names.forEach(u => { const w = el("span", "week-name", u.name); w.style.borderLeftColor = u.color; cell.append(w); });
     else cell.append(el("span", "week-empty", "—"));
     weekOverview.append(cell);
   });
@@ -590,6 +562,7 @@ function renderUsers() {
   noUsers.classList.toggle("hidden", users.length > 0);
   users.forEach(u => {
     const card = el("div", "user-card" + (u.id === selectedUserId ? " selected" : ""));
+    card.style.setProperty("--uc", u.color);
     const top = el("div", "user-top");
     const name = document.createElement("input");
     name.type = "text"; name.className = "text-input user-name"; name.value = u.name; name.maxLength = 40;
@@ -602,7 +575,8 @@ function renderUsers() {
     del.addEventListener("click", () => {
       if (!confirm(`¿Eliminar a ${u.name}?`)) return;
       users = users.filter(x => x.id !== u.id);
-      saveUsers(); renderUsers(); updateDayInfo();
+      purgeUserData(u.id); delete panelMeta[u.id];
+      saveUsers(); renderUsers();
     });
     top.append(name, del);
 
@@ -617,11 +591,12 @@ function renderUsers() {
 
     card.append(top, dayChips(new Set(u.days), i => {
       u.days = u.days.includes(i) ? u.days.filter(d => d !== i) : [...u.days, i].sort();
-      saveUsers(); renderUsers(); updateDayInfo();
-    }), foot);
+      saveUsers(); renderUsers();
+    }), colorSwatches(u.color, c => { u.color = c; saveUsers(); renderUsers(); }), foot);
     userListEl.append(card);
   });
   renderUserDetail();
+  syncCartTab();
 }
 
 function renderUserDetail() {
@@ -630,6 +605,7 @@ function renderUserDetail() {
   box.innerHTML = "";
   box.classList.toggle("hidden", !u);
   if (!u) return;
+  box.style.setProperty("--uc", u.color);
 
   const st = userStatus(u);
   box.append(el("p", "eyebrow", "MENÚ DE USUARIO"), el("h2", "", u.name));
@@ -681,15 +657,7 @@ function renderUserDetail() {
   box.append(use);
 }
 
-function updateDayInfo() {
-  const ds = cartOpeningDateInput.value;
-  if (!ds) { dayTypePill.textContent = "—"; openerInfo.textContent = ""; return; }
-  const weekend = isWeekendDate(ds);
-  dayTypePill.textContent = weekend ? "Mínimos de fin de semana (Vie–Dom)" : "Mínimos entre semana (Lun–Jue)";
-  dayTypePill.classList.toggle("weekend", weekend);
-  const names = usersForDay(dayIndex(ds)).map(u => u.name);
-  openerInfo.textContent = names.length ? `Abre: ${names.join(", ")}` : "Sin usuario asignado a este día";
-}
+function updateDayInfo() { /* el resumen de cada carrito se actualiza solo */ }
 
 function stepper(value, floor, onChange, label) {
   const box = el("div", "qty-control");
@@ -704,156 +672,343 @@ function stepper(value, floor, onChange, label) {
   return box;
 }
 
-function createCartItem(item) {
-  const st = cartState.items[item.name];
-  const ing = INGREDIENTS.find(e => e.id === item.id);
-  const row = el("div", "cart-item");
-  row.dataset.name = item.name.toLowerCase();
+/* ====================================================
+   PANELES DE CARRITO (uno por usuario, hasta 2 a la vez)
+==================================================== */
+let activeCartUsers = [];
+let panelMeta = {};
+const panels = new Map();
 
-  const details = el("div");
-  details.append(
-    el("span", "cart-item-name", item.name),
-    el("span", "cart-item-meta", ing
-      ? `Etiqueta ${labelCode(ing)} · Uso: ${lifeLabel(ing, "use")} · Cooler: ${lifeLabel(ing, "cooler")}`
-      : "Tiempo de conservación por confirmar")
-  );
-  row.append(details, stepper(st.qty, MIN_FLOOR, v => { st.qty = v; cartChanged(); }, `etiqueta de inicio de ${item.name}`));
+const PANEL_TEMPLATE = `
+  <div class="cart-panel-head">
+    <span class="user-dot"></span><strong class="cp-name"></strong><span class="cp-days"></span>
+  </div>
+  <div class="panel-edit">
+    <section class="card opening-card">
+      <div class="p-warn warn-note hidden"></div>
+      <label>Día de apertura</label>
+      <input type="date" class="p-date">
+      <label class="time-label">Hora de apertura</label>
+      <input type="time" class="p-time">
+      <div class="quick-actions">
+        <button type="button" class="secondary-btn" data-off="0">Hoy</button>
+        <button type="button" class="secondary-btn" data-off="-1">Ayer</button>
+        <button type="button" class="secondary-btn" data-off="1">Mañana</button>
+        <button type="button" class="secondary-btn p-next">Próx. apertura</button>
+      </div>
+      <div class="day-info"><span class="day-pill p-pill">—</span></div>
+    </section>
+    <section class="card">
+      <div class="cart-topline">
+        <div><h2>Ingredientes mínimos</h2><p class="p-count"></p></div>
+        <div class="topline-btns">
+          <button type="button" class="secondary-btn compact-btn p-editmin">Editar mínimos</button>
+          <button type="button" class="secondary-btn compact-btn p-reset">Restablecer</button>
+        </div>
+      </div>
+      <div class="search-wrap"><span>⌕</span><input type="search" class="p-search" placeholder="Buscar en el carrito..." autocomplete="off"></div>
+      <div class="min-editor hidden p-mineditor">
+        <div class="min-editor-head"><span>Producto</span><span>Lun–Jue</span><span>Vie–Dom</span></div>
+        <div class="p-minlist"></div>
+        <p class="minimum-footnote">Los mínimos se comparten entre todos los usuarios y se aplican al carrito del día actual.</p>
+      </div>
+      <div class="cart-list p-list"></div>
+      <p class="minimum-footnote">Las cantidades son unidades/porciones a preparar, no bolsas cerradas.</p>
+    </section>
+  </div>
+  <section class="card summary-card">
+    <div class="section-title"><div><h2>Resumen de etiquetas</h2><p>La blanca (A/U) y la de día de la semana, agrupadas por fecha de caducidad.</p></div></div>
+    <div class="locked-info hidden p-lockinfo"></div>
+    <div class="label-total-row three">
+      <div><span>Etiquetas de inicio</span><strong class="p-total">0</strong></div>
+      <div><span>Etiquetas cooler/secos</span><strong class="p-cooler">0</strong></div>
+      <div><span>Ingredientes</span><strong class="p-sel">0</strong></div>
+    </div>
+    <div class="label-summary p-summary"></div>
+    <div class="manual-label-summary hidden p-manual"></div>
+    <button type="button" class="primary-btn p-copy">Copiar resumen de etiquetas</button>
+    <p class="minimum-footnote">Los productos con CP o datos incompletos se muestran aparte. Los de 8 horas conservan la fecha de apertura; si cruzan medianoche se indica “+1 día”.</p>
+  </section>`;
 
-  const isCP = ing && ing.special === "CP";
-  const coolerOk = ing && ((ing.cooler != null && !ing.coolerHours) || isCP);
-  const coolerRow = el("div", "cart-cooler");
-  const toggle = el("label", "cooler-toggle");
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = st.cooler && coolerOk;
-  box.dataset.alwaysOff = coolerOk ? "" : "1";
-  box.addEventListener("change", () => { st.cooler = box.checked; cartChanged(); });
-  toggle.append(box, document.createTextNode(coolerOk ? "¿Agregar a cooler/secos?" : "Cooler/secos: sin fecha (CP)"));
-  coolerRow.append(toggle);
-  if (box.checked) {
-    coolerRow.append(stepper(st.coolerQty, 1, v => { st.coolerQty = v; cartChanged(); }, `etiqueta de cooler de ${item.name}`));
-  }
-  row.append(coolerRow);
-  if (isCP) {
-    const cp = el("div", "cart-cp");
-    const inp = document.createElement("input");
-    inp.type = "date"; inp.value = st.cpDate || ""; inp.className = "cp-date";
-    inp.addEventListener("change", () => { st.cpDate = inp.value; cartChanged(); });
-    cp.append(el("label", "", "Caducidad del proveedor (CP)"), inp);
-    row.append(cp);
-  }
-  return row;
-}
-
-function renderCart() {
-  cartOneList.innerHTML = "";
-  MINIMOS.forEach(item => cartOneList.appendChild(createCartItem(item)));
-
-  const total = MINIMOS.reduce((s, i) => s + cartState.items[i.name].qty, 0);
-  cartCountSummary.textContent = `${total} etiquetas de inicio · ${MINIMOS.length} ingredientes`;
-
-  updateDayInfo();
-  syncLockDisabled();
-  const filter = (cartSearchInput.value || "").trim().toLowerCase();
-  document.querySelectorAll(".cart-item").forEach(row => {
-    row.classList.toggle("filtered-out", !row.dataset.name.includes(filter));
-  });
-}
-
-/* ---------- resumen ---------- */
-function collectLabels() {
-  const open = cartOpeningDateInput.value, time = cartOpeningTimeInput.value;
-  const out = { use: [], cooler: [], manual: [], ingredients: 0 };
-  MINIMOS.forEach(item => {
-    const st = cartState.items[item.name];
-    if (!st || st.qty <= 0) return;
-    out.ingredients++;
-    const ing = INGREDIENTS.find(e => e.id === item.id);
-    if (!ing) { out.manual.push(`${item.name} × ${st.qty}: sin tiempo en la tabla; confirmar antes de fechar.`); return; }
-
-    const u = buildLabel(ing, "use", open, time, st.cpDate);
-    if (u) out.use.push({ name: item.name, spec: u, qty: st.qty });
-    else out.manual.push(`${item.name} × ${st.qty}: uso ${lifeLabel(ing, "use")}; revisar procedimiento, no se asignó fecha.`);
-
-    if (st.cooler) {
-      const c = buildLabel(ing, "cooler", open, time, st.cpDate);
-      if (c) out.cooler.push({ name: item.name, spec: c, qty: st.coolerQty });
-      else out.manual.push(`${item.name} × ${st.coolerQty} (cooler/secos): ${lifeLabel(ing, "cooler")}; revisar procedimiento.`);
-    }
-  });
-  return out;
-}
-
+const sumQty = list => list.reduce((s, e) => s + e.qty, 0);
 function groupByExpiry(list) {
   const map = {};
   list.forEach(entry => (map[entry.spec.expiry] = map[entry.spec.expiry] || []).push(entry));
   return map;
 }
-const sumQty = list => list.reduce((s, e) => s + e.qty, 0);
 
-function renderSection(title, list) {
-  if (!list.length) return;
-  labelSummary.append(el("div", "label-section-title", `${title} · ${sumQty(list)} etiquetas`));
-  const groups = groupByExpiry(list);
-  Object.keys(groups).sort().forEach(date => {
-    const card = el("div", "label-day-group");
-    const head = el("div", "label-day-heading");
-    head.append(el("span", "", `Vence ${formatDate(date)}`), el("span", "label-day-count", `${sumQty(groups[date])} etiquetas`));
-    const grid = el("div", "label-grid");
-    groups[date].forEach(entry => {
-      const chip = el("div", "label-chip");
-      chip.append(renderLabel(entry.spec), el("strong", "label-qty", `× ${entry.qty}`), el("span", "label-caption", entry.name));
-      grid.append(chip);
+function createPanel(uid) {
+  const root = el("div", "cart-panel");
+  root.innerHTML = PANEL_TEMPLATE;
+  const q = sel => root.querySelector(sel);
+  const user = () => users.find(u => u.id === uid);
+  const P = { uid, root, date: "", time: "", items: {}, minOpen: false };
+
+  const meta = panelMeta[uid] || {};
+  const today = getLocalDateString();
+  const u0 = user();
+  P.date = (meta.date && meta.date >= today && meta.date) || (u0 && nextOpening(u0)) || today;
+  P.time = meta.time || getNowTime();
+  P.items = loadItems(uid, P.date);
+  q(".p-date").value = P.date;
+  q(".p-time").value = P.time;
+
+  const persistMeta = () => { panelMeta[uid] = { date: P.date, time: P.time }; storeSet(PANEL_KEY, panelMeta); };
+  P.save = () => saveItems(uid, P.date, P.items);
+  P.changed = () => { P.save(); P.renderList(); P.renderSummary(); };
+  P.setDate = v => {
+    if (locked || !v) return;
+    P.save();
+    P.date = v; q(".p-date").value = v;
+    P.items = loadItems(uid, v);
+    persistMeta(); P.renderAll();
+  };
+  P.setTime = v => { if (locked || !v) return; P.time = v; persistMeta(); P.renderSummary(); };
+
+  P.renderHead = () => {
+    const u = user();
+    root.style.setProperty("--uc", u ? u.color : "#6b7280");
+    q(".cp-name").textContent = u ? u.name : "General";
+    q(".cp-days").textContent = u && u.days.length ? `Abre: ${WEEK_ORDER.filter(i => u.days.includes(i)).map(i => DAY_SHORT[i]).join(", ")}` : "";
+    const warn = q(".p-warn");
+    const off = !!(u && u.days.length && P.date && !u.days.includes(dayIndex(P.date)));
+    warn.textContent = off ? `⚠ ${DAY_SHORT[dayIndex(P.date)]} no es día de apertura de ${u.name}.` : "";
+    warn.classList.toggle("hidden", !off);
+    q(".p-next").classList.toggle("hidden", !(u && u.days.length));
+    const weekend = P.date && isWeekendDate(P.date);
+    const pill = q(".p-pill");
+    pill.textContent = !P.date ? "—" : weekend ? "Mínimos de fin de semana (Vie–Dom)" : "Mínimos entre semana (Lun–Jue)";
+    pill.classList.toggle("weekend", !!weekend);
+    const info = q(".p-lockinfo");
+    info.classList.toggle("hidden", !locked);
+    info.textContent = P.date ? `${u ? u.name + " · " : ""}Apertura: ${formatDate(P.date)} ${labelTime(P.time)}` : "";
+    root.classList.toggle("is-locked", locked);
+  };
+
+  P.renderList = () => {
+    const list = q(".p-list");
+    list.innerHTML = "";
+    MINIMOS.forEach(item => list.appendChild(P.cartItem(item)));
+    const total = MINIMOS.reduce((sum, i) => sum + P.items[i.name].qty, 0);
+    q(".p-count").textContent = `${total} etiquetas de inicio · ${MINIMOS.length} ingredientes`;
+    P.applyFilter();
+  };
+  P.applyFilter = () => {
+    const f = (q(".p-search").value || "").trim().toLowerCase();
+    root.querySelectorAll(".cart-item").forEach(r => r.classList.toggle("filtered-out", !r.dataset.name.includes(f)));
+  };
+
+  P.cartItem = item => {
+    const st = P.items[item.name];
+    const ing = INGREDIENTS.find(e => e.id === item.id);
+    const row = el("div", "cart-item");
+    row.dataset.name = item.name.toLowerCase();
+    const details = el("div");
+    details.append(
+      el("span", "cart-item-name", item.name),
+      el("span", "cart-item-meta", ing
+        ? `Etiqueta ${labelCode(ing)} · Uso: ${lifeLabel(ing, "use")} · Cooler: ${lifeLabel(ing, "cooler")}`
+        : "Tiempo de conservación por confirmar")
+    );
+    row.append(details, stepper(st.qty, MIN_FLOOR, v => { st.qty = v; P.changed(); }, `etiqueta de inicio de ${item.name}`));
+
+    const isCP = ing && ing.special === "CP";
+    const coolerOk = ing && ((ing.cooler != null && !ing.coolerHours) || isCP);
+    const coolerRow = el("div", "cart-cooler");
+    const toggle = el("label", "cooler-toggle");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = st.cooler && coolerOk;
+    box.disabled = !coolerOk;
+    box.addEventListener("change", () => { st.cooler = box.checked; P.changed(); });
+    toggle.append(box, document.createTextNode(coolerOk ? "¿Agregar a cooler/secos?" : "Cooler/secos: sin fecha"));
+    coolerRow.append(toggle);
+    if (box.checked) coolerRow.append(stepper(st.coolerQty, 1, v => { st.coolerQty = v; P.changed(); }, `etiqueta de cooler de ${item.name}`));
+    row.append(coolerRow);
+    if (isCP) {
+      const cp = el("div", "cart-cp");
+      const inp = document.createElement("input");
+      inp.type = "date"; inp.value = st.cpDate || ""; inp.className = "cp-date";
+      inp.addEventListener("change", () => { st.cpDate = inp.value; P.changed(); });
+      cp.append(el("label", "", "Caducidad del proveedor (CP)"), inp);
+      row.append(cp);
+    }
+    return row;
+  };
+
+  P.collect = () => {
+    const out = { use: [], cooler: [], manual: [], ingredients: 0 };
+    MINIMOS.forEach(item => {
+      const st = P.items[item.name];
+      if (!st || st.qty <= 0) return;
+      out.ingredients++;
+      const ing = INGREDIENTS.find(e => e.id === item.id);
+      if (!ing) { out.manual.push(`${item.name} × ${st.qty}: sin tiempo en la tabla; confirmar antes de fechar.`); return; }
+      const u = buildLabel(ing, "use", P.date, P.time, st.cpDate);
+      if (u) out.use.push({ name: item.name, spec: u, qty: st.qty });
+      else out.manual.push(`${item.name} × ${st.qty}: uso ${lifeLabel(ing, "use")}; revisar procedimiento, no se asignó fecha.`);
+      if (st.cooler) {
+        const cl = buildLabel(ing, "cooler", P.date, P.time, st.cpDate);
+        if (cl) out.cooler.push({ name: item.name, spec: cl, qty: st.coolerQty });
+        else out.manual.push(`${item.name} × ${st.coolerQty} (cooler/secos): ${lifeLabel(ing, "cooler")}; revisar procedimiento.`);
+      }
     });
-    card.append(head, grid);
-    labelSummary.append(card);
-  });
-}
+    return out;
+  };
 
-function renderLabelSummary() {
-  updateLockedInfo();
-  labelSummary.innerHTML = "";
-  if (!cartOpeningDateInput.value) {
-    labelSummary.innerHTML = "<p>Selecciona el día de apertura para calcular las etiquetas.</p>";
-    return;
-  }
-  const data = collectLabels();
-  labelTotal.textContent = sumQty(data.use);
-  coolerLabelTotal.textContent = sumQty(data.cooler);
-  cartSelectedTotal.textContent = data.ingredients;
-
-  renderSection("INICIO (USO)", data.use);
-  renderSection("COOLER / SECOS", data.cooler);
-
-  manualLabelSummary.innerHTML = "";
-  if (data.manual.length) {
-    const list = el("ul");
-    data.manual.forEach(t => list.append(el("li", "", t)));
-    manualLabelSummary.append(el("h3", "", "Revisión manual"), list);
-    manualLabelSummary.classList.remove("hidden");
-  } else {
-    manualLabelSummary.classList.add("hidden");
-  }
-}
-
-function buildLabelCopyText() {
-  const data = collectLabels();
-  const openers = usersForDay(dayIndex(cartOpeningDateInput.value)).map(u => u.name);
-  const lines = [`Apertura: ${formatDate(cartOpeningDateInput.value)} ${labelTime(cartOpeningTimeInput.value)}`];
-  if (openers.length) lines.push(`Abre: ${openers.join(", ")}`);
-  lines.push("");
-  [["INICIO (USO)", data.use], ["COOLER / SECOS", data.cooler]].forEach(([title, list]) => {
+  P.section = (box, title, list) => {
     if (!list.length) return;
-    lines.push(`== ${title} ==`);
+    box.append(el("div", "label-section-title", `${title} · ${sumQty(list)} etiquetas`));
     const groups = groupByExpiry(list);
     Object.keys(groups).sort().forEach(date => {
-      lines.push(`Vence ${labelDate(date)} (${DAY_FULL[dayIndex(date)]})`);
-      groups[date].forEach(e => lines.push(`  ${e.spec.code} · ${e.name} x${e.qty}`));
+      const card = el("div", "label-day-group");
+      const head = el("div", "label-day-heading");
+      head.append(el("span", "", `Vence ${formatDate(date)}`), el("span", "label-day-count", `${sumQty(groups[date])} etiquetas`));
+      const grid = el("div", "label-grid");
+      groups[date].forEach(entry => {
+        const chip = el("div", "label-chip");
+        chip.append(renderLabel(entry.spec), el("strong", "label-qty", `× ${entry.qty}`), el("span", "label-caption", entry.name));
+        grid.append(chip);
+      });
+      card.append(head, grid);
+      box.append(card);
     });
-    lines.push("");
+  };
+
+  P.renderSummary = () => {
+    P.renderHead();
+    const box = q(".p-summary");
+    box.innerHTML = "";
+    if (!P.date) { box.textContent = "Selecciona el día de apertura para calcular las etiquetas."; return; }
+    const data = P.collect();
+    q(".p-total").textContent = sumQty(data.use);
+    q(".p-cooler").textContent = sumQty(data.cooler);
+    q(".p-sel").textContent = data.ingredients;
+    P.section(box, "INICIO (USO)", data.use);
+    P.section(box, "COOLER / SECOS", data.cooler);
+    const man = q(".p-manual");
+    man.innerHTML = "";
+    if (data.manual.length) {
+      const ul = el("ul");
+      data.manual.forEach(t => ul.append(el("li", "", t)));
+      man.append(el("h3", "", "Revisión manual"), ul);
+    }
+    man.classList.toggle("hidden", !data.manual.length);
+  };
+
+  P.copyText = () => {
+    const data = P.collect();
+    const u = user();
+    const lines = [];
+    if (u) lines.push(`Usuario: ${u.name}`);
+    lines.push(`Apertura: ${formatDate(P.date)} ${labelTime(P.time)}`, "");
+    [["INICIO (USO)", data.use], ["COOLER / SECOS", data.cooler]].forEach(([title, list]) => {
+      if (!list.length) return;
+      lines.push(`== ${title} ==`);
+      const groups = groupByExpiry(list);
+      Object.keys(groups).sort().forEach(date => {
+        lines.push(`Vence ${labelDate(date)} (${DAY_FULL[dayIndex(date)]})`);
+        groups[date].forEach(e => lines.push(`  ${e.spec.code} · ${e.name} x${e.qty}`));
+      });
+      lines.push("");
+    });
+    if (data.manual.length) lines.push("REVISIÓN MANUAL", ...data.manual.map(l => `  ${l}`));
+    return lines.join("\n");
+  };
+
+  P.renderMinEditor = () => {
+    const box = q(".p-minlist");
+    box.innerHTML = "";
+    MINIMOS.forEach(item => {
+      const row = el("div", "min-editor-row");
+      row.append(
+        el("span", "min-editor-name", item.name),
+        stepper(item.min, 1, v => setMinimum(item, "min", v), `mínimo entre semana de ${item.name}`),
+        stepper(item.we, 1, v => setMinimum(item, "we", v), `mínimo de fin de semana de ${item.name}`)
+      );
+      box.append(row);
+    });
+  };
+  P.applyMinimum = (item, key, value) => {
+    const weekendNow = !!(P.date && isWeekendDate(P.date));
+    if ((key === "we") === weekendNow && P.items[item.name]) { P.items[item.name].qty = value; P.save(); }
+    P.renderAll();
+  };
+  P.renderAll = () => {
+    P.renderList();
+    P.renderSummary();
+    if (P.minOpen) P.renderMinEditor();
+  };
+
+  // eventos del panel
+  q(".p-date").addEventListener("change", e => P.setDate(e.target.value));
+  q(".p-time").addEventListener("change", e => P.setTime(e.target.value));
+  root.querySelectorAll("[data-off]").forEach(b => b.addEventListener("click", () => P.setDate(offsetDate(Number(b.dataset.off)))));
+  q(".p-next").addEventListener("click", () => { const u = user(); const n = u && nextOpening(u); if (n) P.setDate(n); });
+  q(".p-search").addEventListener("input", P.applyFilter);
+  q(".p-reset").addEventListener("click", () => {
+    if (locked) return;
+    P.items = freshItems(P.date); P.save(); P.renderAll();
   });
-  if (data.manual.length) { lines.push("REVISIÓN MANUAL", ...data.manual.map(l => `  ${l}`)); }
-  return lines.join("\n");
+  q(".p-editmin").addEventListener("click", () => {
+    P.minOpen = !q(".p-mineditor").classList.toggle("hidden");
+    q(".p-editmin").textContent = P.minOpen ? "Cerrar mínimos" : "Editar mínimos";
+    if (P.minOpen) P.renderMinEditor();
+  });
+  q(".p-copy").addEventListener("click", async () => {
+    const text = P.copyText();
+    const btn = q(".p-copy");
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Resumen copiado";
+      setTimeout(() => btn.textContent = "Copiar resumen de etiquetas", 1800);
+    } catch {
+      window.prompt("Copia el resumen de etiquetas:", text);
+    }
+  });
+
+  P.renderAll();
+  return P;
+}
+
+/* ---------- selector de usuarios del carrito ---------- */
+function defaultCartUser(ids) {
+  const today = usersForDay(parseLocalDate(getLocalDateString()).getDay())[0];
+  return today ? today.id : ids[0];
+}
+function renderCartUserChips() {
+  cartUserChips.innerHTML = "";
+  cartHint.textContent = users.length
+    ? "Cada usuario tiene su propio carrito. Toca hasta 2 usuarios para verlos a la vez."
+    : "Crea usuarios en la pestaña Usuarios para tener un carrito por persona. Mientras tanto usa este carrito general.";
+  users.forEach(u => {
+    const on = activeCartUsers.includes(u.id);
+    const b = el("button", "user-chip" + (on ? " on" : ""));
+    b.type = "button";
+    b.style.setProperty("--uc", u.color);
+    b.setAttribute("aria-pressed", String(on));
+    b.append(el("span", "user-dot"), document.createTextNode(u.name));
+    b.addEventListener("click", () => {
+      if (on) { if (activeCartUsers.length > 1) activeCartUsers = activeCartUsers.filter(id => id !== u.id); }
+      else { activeCartUsers.push(u.id); if (activeCartUsers.length > 2) activeCartUsers.shift(); }
+      syncCartTab();
+    });
+    cartUserChips.append(b);
+  });
+}
+function syncCartTab() {
+  const ids = users.length ? users.map(u => u.id) : ["_"];
+  activeCartUsers = activeCartUsers.filter(id => ids.includes(id)).slice(-2);
+  if (!activeCartUsers.length) activeCartUsers = [defaultCartUser(ids)];
+  renderCartUserChips();
+  [...panels.keys()].forEach(id => { if (!activeCartUsers.includes(id)) { panels.get(id).root.remove(); panels.delete(id); } });
+  activeCartUsers.forEach(id => {
+    if (!panels.has(id)) panels.set(id, createPanel(id));
+    cartPanels.append(panels.get(id).root);
+  });
+  cartPanels.classList.toggle("two", activeCartUsers.length === 2);
+  panels.forEach(p => { p.renderHead(); p.root.classList.toggle("is-locked", locked); });
+  storeSet(ACTIVE_KEY, activeCartUsers);
 }
 
 /*
@@ -1035,51 +1190,19 @@ EVENTOS
 ====================================================
 */
 
-/* source: "fechados" (consulta) o "cart". Con el carrito bloqueado, consultar
-   otra fecha/hora en Fechados NO toca el carrito. */
-function setDate(value, source) {
-  if (source === "cart") {
-    if (locked) return;
-    cartOpeningDateInput.value = value;
-    openingDateInput.value = value;
-    updateResult();
-    refreshCart();
-    return;
-  }
-  openingDateInput.value = value;
-  updateResult();
-  if (!locked) { cartOpeningDateInput.value = value; refreshCart(); }
-}
-function setTime(value, source) {
-  if (source === "cart") {
-    if (locked) return;
-    cartOpeningTimeInput.value = value;
-    openingTimeInput.value = value;
-    updateResult();
-    renderLabelSummary();
-    return;
-  }
-  openingTimeInput.value = value;
-  updateResult();
-  if (!locked) { cartOpeningTimeInput.value = value; renderLabelSummary(); }
-}
 function offsetDate(offset) {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   return getLocalDateString(date);
 }
 
-openingDateInput.addEventListener("change", () => setDate(openingDateInput.value, "fechados"));
-cartOpeningDateInput.addEventListener("change", () => setDate(cartOpeningDateInput.value, "cart"));
-openingTimeInput.addEventListener("change", () => setTime(openingTimeInput.value, "fechados"));
-cartOpeningTimeInput.addEventListener("change", () => setTime(cartOpeningTimeInput.value, "cart"));
+/* Fechados es independiente del carrito */
+openingDateInput.addEventListener("change", () => updateResult());
+openingTimeInput.addEventListener("change", () => updateResult());
 searchInput.addEventListener("input", () => renderIngredients(searchInput.value));
-todayBtn.addEventListener("click", () => setDate(getLocalDateString(), "fechados"));
-
+todayBtn.addEventListener("click", () => { openingDateInput.value = getLocalDateString(); updateResult(); });
 document.querySelectorAll("[data-offset]").forEach(b =>
-  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.offset)), "fechados")));
-document.querySelectorAll("[data-cart-offset]").forEach(b =>
-  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.cartOffset)), "cart")));
+  b.addEventListener("click", () => { openingDateInput.value = offsetDate(Number(b.dataset.offset)); updateResult(); }));
 
 clearBtn.addEventListener("click", () => {
   selectedIngredientId = null;
@@ -1087,40 +1210,22 @@ clearBtn.addEventListener("click", () => {
   renderIngredients(searchInput.value);
 });
 
-resetCartBtn.addEventListener("click", resetCartToMinimums);
-cartSearchInput.addEventListener("input", renderCart);
 lockBtn.addEventListener("click", toggleLock);
 addUserBtn.addEventListener("click", addUser);
 userNameInput.addEventListener("keydown", e => { if (e.key === "Enter") addUser(); });
-editMinBtn.addEventListener("click", () => {
-  const open = !minEditor.classList.toggle("hidden");
-  editMinBtn.textContent = open ? "Cerrar mínimos" : "Editar mínimos";
-  if (open) renderMinEditor();
-});
-
-copyLabelsBtn.addEventListener("click", async () => {
-  const text = buildLabelCopyText();
-  try {
-    await navigator.clipboard.writeText(text);
-    copyLabelsBtn.textContent = "Resumen copiado";
-    setTimeout(() => copyLabelsBtn.textContent = "Copiar resumen de etiquetas", 1800);
-  } catch {
-    window.prompt("Copia el resumen de etiquetas:", text);
-  }
-});
-
 
 async function boot() {
   try { await loadUsers(); } catch (e) { console.error(e); users = storeGet(USERS_STORAGE_KEY, []).map(normalizeUser); }
   openingDateInput.value = getLocalDateString();
-  cartOpeningDateInput.value = openingDateInput.value;
   openingTimeInput.value = getNowTime();
-  cartOpeningTimeInput.value = openingTimeInput.value;
   renderIngredients();
   locked = storeGet(LOCK_STORAGE_KEY, false) === true;
+  panelMeta = storeGet(PANEL_KEY, {});
+  activeCartUsers = storeGet(ACTIVE_KEY, []);
+  newColor = nextFreeColor();
   renderNewUserDays();
-  renderUsers();
-  refreshCart();
+  renderNewUserColors();
+  renderUsers();      // también arma el carrito de cada usuario
   applyLock();
 }
 boot();
