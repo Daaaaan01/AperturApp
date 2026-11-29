@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="AperturApp">
   <meta name="format-detection" content="telephone=no">
   <title>Control de aperturas</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <main class="app">
@@ -140,7 +140,6 @@
             <p>Los mínimos cambian en viernes, sábado y domingo. Marca “¿Agregar a cooler/secos?” para crear también esas etiquetas. En productos con CP escribe la caducidad del proveedor.</p>
           </div>
         </div>
-        <div id="lockNote" class="lock-note hidden">🔒 Carrito bloqueado: tus cambios se conservan aunque consultes otros productos en Fechados.</div>
         <label for="cartOpeningDate">Día de apertura</label>
         <input id="cartOpeningDate" type="date">
         <label for="cartOpeningTime" class="time-label">Hora de apertura</label>
@@ -180,13 +179,15 @@
         <p class="minimum-footnote">Las cantidades son unidades/porciones a preparar, no bolsas cerradas. Ajusta cada cantidad según la apertura real.</p>
       </section>
 
-      <section class="card">
+      <section class="card summary-card">
         <div class="section-title">
           <div>
             <h2>Resumen de etiquetas</h2>
             <p>Así se ven las etiquetas: la blanca (A/U) y la de día de la semana, agrupadas por fecha de caducidad.</p>
           </div>
         </div>
+        <div id="lockNote" class="lock-note hidden">🔒 Bloqueado: solo se muestran las etiquetas. Toca “Bloqueado” arriba para volver a editar.</div>
+        <div id="lockedInfo" class="locked-info hidden"></div>
         <div class="label-total-row three">
           <div><span>Etiquetas de inicio</span><strong id="labelTotal">0</strong></div>
           <div><span>Etiquetas cooler/secos</span><strong id="coolerLabelTotal">0</strong></div>
@@ -203,6 +204,6 @@
   
     </footer>
   </main>
-  <script src="script.js"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>

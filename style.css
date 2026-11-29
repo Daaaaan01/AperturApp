@@ -876,3 +876,9 @@ input, select, textarea { font-size: 16px; }
   #usuariosTab > section:nth-child(1) { grid-column: 1; }
   #usuariosTab > #userDetail { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 12px; }
 }
+
+/* ===== v5: carrito bloqueado = solo etiquetas ===== */
+#carritoTab.is-locked > section:not(.summary-card) { display: none; }
+#carritoTab.is-locked { display: block; }
+#carritoTab.is-locked .summary-card { grid-column: auto; grid-row: auto; }
+.locked-info { margin-bottom: 12px; font-size: 14px; font-weight: 750; color: var(--text); }

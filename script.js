@@ -123,7 +123,7 @@ const MINIMOS = [
   { name: "Croissant", id: "masa-croissant", min: 1 },
   { name: "Salsa", id: "salsa-pizza", min: 9 },
   { name: "Palitos de queso", id: "palitos-queso", min: 3 },
-  { name: "Papotas", id: "papotas", min: 3 },
+  { name: "Papotas", id: "papotas", min: 1 },
   { name: "Provolone", id: "queso-provolone", min: 4 },
   { name: "Mozzarella", id: "queso-mozzarella", min: 6 },
   { name: "Pepperoni", id: "pepperoni", min: 9 },
@@ -183,6 +183,7 @@ const fechadoLabels = document.getElementById("fechadoLabels");
 const coolerLabelTotal = document.getElementById("coolerLabelTotal");
 const lockBtn = document.getElementById("lockBtn");
 const lockNote = document.getElementById("lockNote");
+const lockedInfo = document.getElementById("lockedInfo");
 const dayTypePill = document.getElementById("dayTypePill");
 const openerInfo = document.getElementById("openerInfo");
 const editMinBtn = document.getElementById("editMinBtn");
@@ -390,11 +391,19 @@ function syncLockDisabled() {
     "#carritoTab .cart-item button, #carritoTab .cart-item input, #minEditor button, [data-cart-offset], #cartOpeningDate, #cartOpeningTime, #resetCartBtn, #editMinBtn"
   ).forEach(n => { n.disabled = locked || n.dataset.alwaysOff === "1"; });
 }
+function updateLockedInfo() {
+  const ds = cartOpeningDateInput.value;
+  if (!ds) { lockedInfo.textContent = ""; return; }
+  const names = usersForDay(dayIndex(ds)).map(u => u.name);
+  lockedInfo.textContent = `Apertura: ${formatDate(ds)} ${labelTime(cartOpeningTimeInput.value)}` + (names.length ? ` · Abre: ${names.join(", ")}` : "");
+}
 function applyLock() {
   lockBtn.textContent = locked ? "🔒 Bloqueado" : "🔓 Bloquear";
   lockBtn.classList.toggle("is-locked", locked);
   lockBtn.setAttribute("aria-pressed", String(locked));
   lockNote.classList.toggle("hidden", !locked);
+  lockedInfo.classList.toggle("hidden", !locked);
+  updateLockedInfo();
   document.getElementById("carritoTab").classList.toggle("is-locked", locked);
   syncLockDisabled();
 }
@@ -443,6 +452,7 @@ const stockName = k => k === "w" ? "Blanca (A/U)" : DAY_FULL[Number(k)].charAt(0
 function openDB() {
   return new Promise(resolve => {
     if (!window.indexedDB) return resolve(null);
+    setTimeout(() => resolve(null), 1500);   // si Safari no responde, seguimos con localStorage
     try {
       const r = indexedDB.open(DB_NAME, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE, { keyPath: "id" });
@@ -454,6 +464,7 @@ function openDB() {
 function dbAll() {
   return new Promise(resolve => {
     if (!idb) return resolve(null);
+    setTimeout(() => resolve(null), 1500);
     try {
       const q = idb.transaction(DB_STORE).objectStore(DB_STORE).getAll();
       q.onsuccess = () => resolve(q.result);
@@ -800,6 +811,7 @@ function renderSection(title, list) {
 }
 
 function renderLabelSummary() {
+  updateLockedInfo();
   labelSummary.innerHTML = "";
   if (!cartOpeningDateInput.value) {
     labelSummary.innerHTML = "<p>Selecciona el día de apertura para calcular las etiquetas.</p>";
@@ -1099,7 +1111,7 @@ copyLabelsBtn.addEventListener("click", async () => {
 
 
 async function boot() {
-  await loadUsers();
+  try { await loadUsers(); } catch (e) { console.error(e); users = storeGet(USERS_STORAGE_KEY, []).map(normalizeUser); }
   openingDateInput.value = getLocalDateString();
   cartOpeningDateInput.value = openingDateInput.value;
   openingTimeInput.value = getNowTime();
