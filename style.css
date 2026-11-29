@@ -905,3 +905,12 @@ input, select, textarea { font-size: 16px; }
 @media (min-width: 700px) and (max-width: 999px) {
   .cart-panel .cart-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ===== etiqueta blanca como la real ===== */
+.plabel { width: 230px; min-height: 160px; gap: 6px; }
+.pl-datewrap { flex-wrap: nowrap; align-items: flex-end; gap: 6px; min-height: 30px; }
+.pl-datewrap .pl-lab { flex: 0 0 38px; font-size: 11px; line-height: 1.2; padding-bottom: 2px; }
+.pl-dateline { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0 6px 2px 6px; }
+.pl-circ { flex: 0 0 auto; width: 24px; height: 24px; line-height: 21px; border-width: 2px; font-size: 14px; font-family: var(--hand); font-weight: 700; }
+.pl-time { padding-left: 44px; }
+.pl-rem { align-self: flex-start; margin: 4px 0 0; padding: 2px 7px; border-radius: 5px; background: #1f1f1f; color: #fff; font-size: 9px; font-weight: 700; }

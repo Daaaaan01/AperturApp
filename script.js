@@ -318,10 +318,20 @@ function renderLabel(spec) {
   const pc = el("span", "pl-hand pl-code", spec.code);
   pc.style.fontSize = spec.code.length <= 5 ? "20px" : spec.code.length <= 10 ? "16px" : "13px";
   prod.append(el("span", "pl-lab", "Producto:"), pc);
-  const expiryLine = el("div", "pl-line pl-hand", labelDate(spec.expiry));
-  const openRow = el("div", "pl-row");
-  openRow.append(el("span", "pl-lab", "Fecha:"), el("span", "pl-hand", `${labelDate(spec.open)} ${spec.mark}`));
-  root.append(days, prod, expiryLine, openRow, el("div", "pl-hand pl-time", labelTime(spec.time)));
+  /* Igual que la etiqueta real:
+     línea 1 = fecha de apertura + (U) uso o (A) cooler/secos
+     línea 2 = "Fecha:" fecha de caducidad + (C)
+     abajo   = hora de apertura */
+  const dateRow = (label, date, mark) => {
+    const row = el("div", "pl-row pl-datewrap");
+    row.append(el("span", "pl-lab", label));
+    const line = el("div", "pl-line pl-hand pl-dateline");
+    line.append(el("span", "", labelDate(date)), el("span", "circ pl-circ", mark));
+    row.append(line);
+    return row;
+  };
+  root.append(days, prod, dateRow("", spec.open, spec.mark), dateRow("Fecha:", spec.expiry, "C"),
+    el("div", "pl-hand pl-time", labelTime(spec.time)), el("span", "pl-rem", "Removable"));
   return root;
 }
 
