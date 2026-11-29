@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Control de aperturas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div>
+        <h1>AperturApp</h1>
+        
+      </div>
+      <button id="todayBtn" class="icon-btn" title="Usar fecha de hoy">Hoy</button>
+    </header>
+
+    <nav class="tabs" aria-label="Secciones">
+      <button class="tab active" data-tab="fechados">Fechados</button>
+      <button class="tab" data-tab="porcion">Porcionado</button>
+      <button class="tab" data-tab="carrito">Carrito</button>
+    </nav>
+
+    <section id="fechadosTab" class="tab-panel">
+      <section class="card opening-card">
+        <div class="section-title">
+          <div>
+            <h2>Nueva apertura</h2>
+            <p>Selecciona la fecha en la que abriste el producto.</p>
+          </div>
+        </div>
+
+        <label for="openingDate">Fecha de apertura</label>
+        <input id="openingDate" type="date">
+        <label for="openingTime" class="time-label">Hora de apertura</label>
+        <input id="openingTime" type="time">
+
+        <div class="quick-actions">
+          <button class="secondary-btn" data-offset="0">Hoy</button>
+          <button class="secondary-btn" data-offset="-1">Ayer</button>
+          <button class="secondary-btn" data-offset="1">Mañana</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Ingrediente</h2>
+            <p>Busca o selecciona el producto que abriste.</p>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <span>⌕</span>
+          <input id="searchInput" type="search" placeholder="Buscar ingrediente..." autocomplete="off">
+        </div>
+
+        <div id="ingredientList" class="ingredient-list"></div>
+        <p id="emptyState" class="empty hidden">No encontramos ese ingrediente.</p>
+      </section>
+
+      <section id="resultCard" class="card result-card hidden">
+        <div class="result-header">
+          <div>
+            <p class="eyebrow">RESULTADO</p>
+            <h2 id="selectedName">Pepperoni</h2>
+          </div>
+          <span id="statusBadge" class="badge">LISTO</span>
+        </div>
+
+        <div id="fechadoLabels" class="fechado-labels"></div>
+
+        <div class="info-row">
+          <div>
+            <span>Vida en cooler</span>
+            <strong id="coolerLife">—</strong>
+          </div>
+          <div>
+            <span>Vida en uso</span>
+            <strong id="useLife">—</strong>
+          </div>
+        </div>
+
+        <button id="clearBtn" class="danger-btn">Limpiar selección</button>
+      </section>
+
+    </section>
+
+    <section id="porcionTab" class="tab-panel hidden">
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Porcionado / Veggies</h2>
+            <p>Calcula bolsas abiertas, veggies en uso y sobrante a cooler.</p>
+          </div>
+        </div>
+
+        <label for="portionIngredient">Ingrediente</label>
+        <select id="portionIngredient"></select>
+
+        <div class="two-inputs">
+          <div>
+            <label for="requestedKg">Kg pedidos</label>
+            <input id="requestedKg" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Ej. 10">
+          </div>
+          <div>
+            <label for="veggieGrams">Gramos por veggie</label>
+            <input id="veggieGrams" type="number" min="1" step="50" value="500" inputmode="numeric">
+          </div>
+        </div>
+
+        <button id="calculatePortionBtn" class="primary-btn">Calcular</button>
+      </section>
+
+      <section id="portionResult" class="card portion-result hidden">
+        <div class="result-header">
+          <div>
+            <p class="eyebrow">CÁLCULO</p>
+            <h2 id="portionName">Pepperoni</h2>
+          </div>
+          <span class="badge">LISTO</span>
+        </div>
+
+        <div class="big-number">
+          <strong id="bagsToOpen">—</strong>
+          <span>bolsas a abrir</span>
+        </div>
+
+        <div class="portion-grid">
+          <div class="portion-box">
+            <span>Pedido</span>
+            <strong id="requestedKgResult">—</strong>
+          </div>
+          <div class="portion-box">
+            <span>Total abierto</span>
+            <strong id="openedKgResult">—</strong>
+          </div>
+          <div class="portion-box">
+            <span>Veggies en uso</span>
+            <strong id="useVeggiesResult">—</strong>
+          </div>
+          <div class="portion-box">
+            <span>Sobrante a cooler</span>
+            <strong id="coolerKgResult">—</strong>
+          </div>
+          <div class="portion-box">
+            <span>Veggies a cooler</span>
+            <strong id="coolerVeggiesResult">—</strong>
+          </div>
+          <div class="portion-box">
+            <span>Sobrante por bolsa</span>
+            <strong id="lastBagResult">—</strong>
+          </div>
+        </div>
+
+        <div class="calculation-note" id="portionNote"></div>
+      </section>
+
+      <section class="card bag-list-card">
+        <div class="section-title">
+          <h2>Gramaje por bolsa</h2>
+        </div>
+        <div id="bagList" class="bag-list"></div>
+      </section>
+    </section>
+
+    <section id="carritoTab" class="tab-panel hidden">
+      <section class="card opening-card">
+        <div class="section-title">
+          <div>
+            <h2>Carrito de apertura</h2>
+            <p>Se crean las etiquetas de inicio (uso). En fin de semana se cargan más; puedes bajarlas hasta 1. Marca “¿Agregar a cooler/secos?” para crear también esas etiquetas.</p>
+          </div>
+        </div>
+        <label for="cartOpeningDate">Día de apertura</label>
+        <input id="cartOpeningDate" type="date">
+        <label for="cartOpeningTime" class="time-label">Hora de apertura</label>
+        <input id="cartOpeningTime" type="time">
+        <div class="quick-actions">
+          <button class="secondary-btn" data-cart-offset="0">Hoy</button>
+          <button class="secondary-btn" data-cart-offset="-1">Ayer</button>
+          <button class="secondary-btn" data-cart-offset="1">Mañana</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="cart-topline">
+          <div>
+            <h2>Ingredientes mínimos</h2>
+            <p id="cartCountSummary">Etiquetas de inicio</p>
+          </div>
+          <button id="resetCartBtn" class="secondary-btn compact-btn">Restablecer mínimos</button>
+        </div>
+        <div class="search-wrap">
+          <span>⌕</span>
+          <input id="cartSearch" type="search" placeholder="Buscar en el carrito..." autocomplete="off">
+        </div>
+        <div class="cart-group-title">Mínimo 1 de cada uno</div>
+        <div id="cartOneList" class="cart-list"></div>
+        <div class="cart-group-title">Mínimo 2 de cada uno</div>
+        <div id="cartTwoList" class="cart-list"></div>
+        <p class="minimum-footnote">Las cantidades son unidades/porciones a preparar, no bolsas cerradas. Ajusta cada cantidad según la apertura real.</p>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Resumen de etiquetas</h2>
+            <p>Así se ven las etiquetas: la blanca (A/U) y la de día de la semana, agrupadas por fecha de caducidad.</p>
+          </div>
+        </div>
+        <div class="label-total-row three">
+          <div><span>Etiquetas de inicio</span><strong id="labelTotal">0</strong></div>
+          <div><span>Etiquetas cooler/secos</span><strong id="coolerLabelTotal">0</strong></div>
+          <div><span>Ingredientes seleccionados</span><strong id="cartSelectedTotal">0</strong></div>
+        </div>
+        <div id="labelSummary" class="label-summary"></div>
+        <div id="manualLabelSummary" class="manual-label-summary hidden"></div>
+        <button id="copyLabelsBtn" class="primary-btn">Copiar resumen de etiquetas</button>
+        <p class="minimum-footnote">Los productos con CP o datos incompletos se muestran aparte para revisar su procedimiento. Los de 8 horas conservan la fecha de apertura; si cruzan medianoche, se indica “+1 día” junto a la hora límite.</p>
+      </section>
+    </section>
+
+    <footer>
+  
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
