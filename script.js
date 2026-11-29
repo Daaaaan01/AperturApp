@@ -45,7 +45,8 @@ const INGREDIENTS = [
   { id: "queso-cheddar", name: "Queso Cheddar", category: "Refrigeración", cooler: 16, use: 8 },
   { id: "queso-parmesano", name: "Queso Parmesano", category: "Refrigeración", cooler: 18, use: 11 },
   { id: "salami", name: "Salami", category: "Refrigeración", cooler: 10, use: 5 },
-  { id: "salsas-cup", name: "Salsas en cup (Chimichurri/Ranch)", category: "Refrigeración", cooler: null, use: null, special: "CP" },
+  { id: "ranch", name: "Ranch", category: "Refrigeración", cooler: null, use: null, special: "CP" },
+  { id: "cheesepeno", name: "Cheesepeño", category: "Refrigeración", cooler: null, use: null, special: "CP" },
 
   // PRODUCTOS EMPACADOS EN LÍQUIDO
   { id: "aceituna", name: "Aceituna", category: "Empacados en líquido", cooler: 14, use: 2, specialCooler: "14 (S)" },
@@ -76,10 +77,6 @@ const INGREDIENTS = [
 ];
 
 
-const BAG_SIZES = {
-  "pepperoni": 8
-  
-};
 /* Letra identificadora que va en las etiquetas (los demás llevan nombre completo) */
 const LABEL_CODES = {
   "pepperoni": "p", "chorizo": "k", "carne-molida": "b",
@@ -118,22 +115,7 @@ const useLife = document.getElementById("useLife");
 const clearBtn = document.getElementById("clearBtn");
 const todayBtn = document.getElementById("todayBtn");
 
-const portionIngredient = document.getElementById("portionIngredient");
-const requestedKgInput = document.getElementById("requestedKg");
-const veggieGramsInput = document.getElementById("veggieGrams");
-const calculatePortionBtn = document.getElementById("calculatePortionBtn");
-const portionResult = document.getElementById("portionResult");
 
-const portionName = document.getElementById("portionName");
-const bagsToOpen = document.getElementById("bagsToOpen");
-const requestedKgResult = document.getElementById("requestedKgResult");
-const openedKgResult = document.getElementById("openedKgResult");
-const useVeggiesResult = document.getElementById("useVeggiesResult");
-const coolerKgResult = document.getElementById("coolerKgResult");
-const coolerVeggiesResult = document.getElementById("coolerVeggiesResult");
-const lastBagResult = document.getElementById("lastBagResult");
-const portionNote = document.getElementById("portionNote");
-const bagList = document.getElementById("bagList");
 
 
 const MINIMOS = [
@@ -141,6 +123,7 @@ const MINIMOS = [
   { name: "Croissant", id: "masa-croissant", min: 1 },
   { name: "Salsa", id: "salsa-pizza", min: 9 },
   { name: "Palitos de queso", id: "palitos-queso", min: 3 },
+  { name: "Papotas", id: "papotas", min: 3 },
   { name: "Provolone", id: "queso-provolone", min: 4 },
   { name: "Mozzarella", id: "queso-mozzarella", min: 6 },
   { name: "Pepperoni", id: "pepperoni", min: 9 },
@@ -155,9 +138,13 @@ const MINIMOS = [
   { name: "Carne molida", id: "carne-molida", min: 4 },
   { name: "Tocino", id: "tocino", min: 4 },
   { name: "Chorizo", id: "chorizo", min: 3 },
+  { name: "Boneless", id: "boneless", min: 1 },
+  { name: "Alitas", id: "alitas", min: 1 },
   { name: "Pollo", id: "pollo", min: 4 },
   { name: "Cheddar", id: "queso-cheddar", min: 6 },
   { name: "Queso Crema", id: "queso-crema", min: 3 },
+  { name: "Ranch", id: "ranch", min: 1 },
+  { name: "Cheesepeño", id: "cheesepeno", min: 1 },
   { name: "Chocolate", id: "chocolate", min: 1 },
   { name: "Parmesano", id: "parmesano-polvo", min: 2 },
   { name: "Cajeta", id: "cajeta", min: 2 },
@@ -172,11 +159,17 @@ const MINIMOS = [
   { name: "Espolvoreado para pizza", id: "espolvoreado", min: 2 }
 ];
 
+/*
+  Mínimos: "min" = Lun–Jue, "we" = Vie–Dom.
+  Para fijar el valor de fin de semana aquí, agrega  we: N  al producto
+  (si no lo pones, usa el mismo que entre semana). También se editan
+  desde la app con el botón "Editar mínimos".
+*/
+MINIMOS.forEach(i => { if (i.we == null) i.we = i.min; });
 
 const cartOpeningDateInput = document.getElementById("cartOpeningDate");
 const cartSearchInput = document.getElementById("cartSearch");
 const cartOneList = document.getElementById("cartOneList");
-const cartTwoList = document.getElementById("cartTwoList");
 const cartCountSummary = document.getElementById("cartCountSummary");
 const resetCartBtn = document.getElementById("resetCartBtn");
 const labelTotal = document.getElementById("labelTotal");
@@ -188,8 +181,49 @@ const cartOpeningTimeInput = document.getElementById("cartOpeningTime");
 const openingTimeInput = document.getElementById("openingTime");
 const fechadoLabels = document.getElementById("fechadoLabels");
 const coolerLabelTotal = document.getElementById("coolerLabelTotal");
+const lockBtn = document.getElementById("lockBtn");
+const lockNote = document.getElementById("lockNote");
+const dayTypePill = document.getElementById("dayTypePill");
+const openerInfo = document.getElementById("openerInfo");
+const editMinBtn = document.getElementById("editMinBtn");
+const minEditor = document.getElementById("minEditor");
+const minEditorList = document.getElementById("minEditorList");
+const userNameInput = document.getElementById("userName");
+const addUserBtn = document.getElementById("addUserBtn");
+const userListEl = document.getElementById("userList");
+const weekOverview = document.getElementById("weekOverview");
+const noUsers = document.getElementById("noUsers");
 
-const CART_STORAGE_KEY = "dominos-apertura-carrito-v2";
+const CART_STORAGE_KEY = "dominos-apertura-carrito-v3";
+const MIN_STORAGE_KEY = "dominos-minimos-v1";
+const USERS_STORAGE_KEY = "dominos-usuarios-v1";
+const LOCK_STORAGE_KEY = "dominos-lock-v1";
+let locked = false;
+let users = [];
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function storeGet(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch { return fallback; }
+}
+function storeSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+}
+function isWeekendDate(ds) { const d = parseLocalDate(ds).getDay(); return d === 5 || d === 6 || d === 0; }
+
+(function loadMinimums() {
+  const saved = storeGet(MIN_STORAGE_KEY, {});
+  MINIMOS.forEach(i => {
+    const v = saved[i.name];
+    if (!v) return;
+    if (Number(v.min) >= 1) i.min = Number(v.min);
+    if (Number(v.we) >= 1) i.we = Number(v.we);
+  });
+})();
+function saveMinimums() {
+  const out = {};
+  MINIMOS.forEach(i => out[i.name] = { min: i.min, we: i.we });
+  storeSet(MIN_STORAGE_KEY, out);
+}
 let cartState = { date: null, items: {} };
 
 const DAY_SHORT = ["Dom", "Lun", "Mar", "Mie", "Jue", "Vie", "Sab"];
@@ -227,8 +261,16 @@ function labelCode(ing) {
   - Uso hasta 7 días -> etiqueta del DÍA (color del día en que vence).
   - Uso de más de 7 días -> etiqueta BLANCA con "U".
 */
-function buildLabel(ing, type, openDate, openTime) {
+function buildLabel(ing, type, openDate, openTime, cpDate) {
   const code = labelCode(ing);
+  if (ing.special === "CP") {
+    if (!cpDate) return null;
+    if (type === "cooler") return { kind: "white", mark: "A", code, open: openDate, time: openTime, expiry: cpDate };
+    const days = Math.round((parseLocalDate(cpDate) - parseLocalDate(openDate)) / 86400000);
+    return days > WHITE_LABEL_OVER_DAYS
+      ? { kind: "white", mark: "U", code, open: openDate, time: openTime, expiry: cpDate }
+      : { kind: "day", code, time: openTime, expiry: cpDate };
+  }
   if (type === "cooler") {
     if (ing.cooler == null || ing.coolerHours) return null;
     return { kind: "white", mark: "A", code, open: openDate, time: openTime, expiry: addDays(openDate, ing.cooler) };
@@ -294,33 +336,37 @@ function renderLabel(spec) {
 }
 
 /* ---------- estado del carrito ---------- */
-function defaultQty(item) { return item.min; }
+function defaultQty(item, ds) { return isWeekendDate(ds) ? item.we : item.min; }
 
 function freshCart(ds) {
   const items = {};
-  MINIMOS.forEach(i => items[i.name] = { qty: defaultQty(i), cooler: false, coolerQty: 1 });
+  MINIMOS.forEach(i => items[i.name] = { qty: defaultQty(i, ds), cooler: false, coolerQty: 1, cpDate: "" });
   return { date: ds, items };
 }
 function loadCart(ds) {
   const cart = freshCart(ds);
-  try {
-    const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || "null");
-    if (saved && saved.date === ds && saved.items) {
-      MINIMOS.forEach(i => {
-        const v = saved.items[i.name];
-        if (!v) return;
-        cart.items[i.name] = {
-          qty: Math.max(MIN_FLOOR, Number(v.qty) || defaultQty(i)),
-          cooler: !!v.cooler,
-          coolerQty: Math.max(1, Number(v.coolerQty) || 1)
-        };
-      });
-    }
-  } catch { /* sin almacenamiento */ }
+  const saved = storeGet(CART_STORAGE_KEY, {})[ds];
+  if (saved && saved.items) {
+    MINIMOS.forEach(i => {
+      const v = saved.items[i.name];
+      if (!v) return;
+      cart.items[i.name] = {
+        qty: Math.max(MIN_FLOOR, Number(v.qty) || defaultQty(i, ds)),
+        cooler: !!v.cooler,
+        coolerQty: Math.max(1, Number(v.coolerQty) || 1),
+        cpDate: v.cpDate || ""
+      };
+    });
+  }
   return cart;
 }
+/* Cada día guarda su propio carrito: cambiar de fecha ya no borra lo capturado */
 function saveCart() {
-  try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartState)); } catch { /* ok */ }
+  if (!cartState.date) return;
+  const all = storeGet(CART_STORAGE_KEY, {});
+  all[cartState.date] = { items: cartState.items };
+  Object.keys(all).sort().slice(0, -21).forEach(k => delete all[k]);
+  storeSet(CART_STORAGE_KEY, all);
 }
 function refreshCart() {
   if (cartOpeningDateInput.value && cartState.date !== cartOpeningDateInput.value) {
@@ -330,12 +376,309 @@ function refreshCart() {
   renderLabelSummary();
 }
 function resetCartToMinimums() {
+  if (locked) return;
   cartState = freshCart(cartOpeningDateInput.value);
   saveCart();
   renderCart();
   renderLabelSummary();
 }
 function cartChanged() { saveCart(); renderCart(); renderLabelSummary(); }
+
+/* ---------- bloqueo ---------- */
+function syncLockDisabled() {
+  document.querySelectorAll(
+    "#carritoTab .cart-item button, #carritoTab .cart-item input, #minEditor button, [data-cart-offset], #cartOpeningDate, #cartOpeningTime, #resetCartBtn, #editMinBtn"
+  ).forEach(n => { n.disabled = locked || n.dataset.alwaysOff === "1"; });
+}
+function applyLock() {
+  lockBtn.textContent = locked ? "🔒 Bloqueado" : "🔓 Bloquear";
+  lockBtn.classList.toggle("is-locked", locked);
+  lockBtn.setAttribute("aria-pressed", String(locked));
+  lockNote.classList.toggle("hidden", !locked);
+  document.getElementById("carritoTab").classList.toggle("is-locked", locked);
+  syncLockDisabled();
+}
+function toggleLock() {
+  locked = !locked;
+  storeSet(LOCK_STORAGE_KEY, locked);
+  if (locked && cartState.date) saveCart();
+  applyLock();
+}
+
+/* ---------- editor de mínimos ---------- */
+function setMinimum(item, key, value) {
+  item[key] = value;
+  saveMinimums();
+  const weekendNow = !!(cartOpeningDateInput.value && isWeekendDate(cartOpeningDateInput.value));
+  if ((key === "we") === weekendNow && cartState.items[item.name]) {
+    cartState.items[item.name].qty = value;
+    saveCart();
+  }
+  renderMinEditor();
+  renderCart();
+  renderLabelSummary();
+}
+function renderMinEditor() {
+  minEditorList.innerHTML = "";
+  MINIMOS.forEach(item => {
+    const row = el("div", "min-editor-row");
+    row.append(
+      el("span", "min-editor-name", item.name),
+      stepper(item.min, 1, v => setMinimum(item, "min", v), `mínimo entre semana de ${item.name}`),
+      stepper(item.we, 1, v => setMinimum(item, "we", v), `mínimo de fin de semana de ${item.name}`)
+    );
+    minEditorList.append(row);
+  });
+  syncLockDisabled();
+}
+
+/* ---------- usuarios ---------- */
+/* ---------- base de datos de usuarios (IndexedDB, con respaldo en localStorage) ---------- */
+const DB_NAME = "aperturapp-db", DB_STORE = "users";
+let idb = null;
+let selectedUserId = null;
+const STOCK_KEYS = ["w", "1", "2", "3", "4", "5", "6", "0"];   // w = blanca (A/U), resto = día de caducidad
+const stockName = k => k === "w" ? "Blanca (A/U)" : DAY_FULL[Number(k)].charAt(0) + DAY_FULL[Number(k)].slice(1).toLowerCase();
+
+function openDB() {
+  return new Promise(resolve => {
+    if (!window.indexedDB) return resolve(null);
+    try {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE, { keyPath: "id" });
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = r.onblocked = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+function dbAll() {
+  return new Promise(resolve => {
+    if (!idb) return resolve(null);
+    try {
+      const q = idb.transaction(DB_STORE).objectStore(DB_STORE).getAll();
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+function normalizeUser(u) {
+  const stock = {};
+  STOCK_KEYS.forEach(k => stock[k] = Math.max(0, Number(u.stock && u.stock[k]) || 0));
+  return { id: String(u.id), name: u.name || "Sin nombre", days: (u.days || []).map(Number), stock, deducted: u.deducted || {} };
+}
+async function loadUsers() {
+  idb = await openDB();
+  let list = await dbAll();
+  if (!list || !list.length) {
+    const legacy = storeGet(USERS_STORAGE_KEY, []);
+    if (legacy.length) { list = legacy; }
+  }
+  users = (list || []).map(normalizeUser);
+  if (users.length && idb) saveUsers();
+}
+function saveUsers() {
+  storeSet(USERS_STORAGE_KEY, users);               // respaldo
+  if (!idb) return;
+  try {
+    const tx = idb.transaction(DB_STORE, "readwrite");
+    const st = tx.objectStore(DB_STORE);
+    st.clear();
+    users.forEach(u => st.put(u));
+  } catch { /* queda el respaldo */ }
+}
+
+/* ---------- etiquetas necesarias para una apertura ---------- */
+function labelNeeds(ds) {
+  const cart = loadCart(ds);            // carrito guardado de ese día, o los mínimos del día
+  const need = {};
+  STOCK_KEYS.forEach(k => need[k] = 0);
+  let skipped = 0;
+  MINIMOS.forEach(item => {
+    const st = cart.items[item.name];
+    const ing = INGREDIENTS.find(e => e.id === item.id);
+    if (!st || !ing) return;
+    const add = (spec, q) => {
+      if (!spec) { skipped++; return; }
+      need[spec.kind === "white" ? "w" : String(dayIndex(spec.expiry))] += q;
+    };
+    add(buildLabel(ing, "use", ds, "08:00", st.cpDate), st.qty);
+    if (st.cooler) add(buildLabel(ing, "cooler", ds, "08:00", st.cpDate), st.coolerQty);
+  });
+  return { need, skipped };
+}
+function nextOpening(user) {
+  for (let i = 0; i < 14; i++) {
+    const ds = offsetDate(i);
+    if (user.days.includes(dayIndex(ds))) return ds;
+  }
+  return null;
+}
+function userStatus(user) {
+  const ds = nextOpening(user);
+  if (!ds) return null;
+  const { need, skipped } = labelNeeds(ds);
+  const short = {};
+  let shortTotal = 0, needTotal = 0, haveTotal = 0;
+  STOCK_KEYS.forEach(k => {
+    short[k] = Math.max(0, need[k] - user.stock[k]);
+    shortTotal += short[k]; needTotal += need[k]; haveTotal += user.stock[k];
+  });
+  return { ds, need, short, shortTotal, needTotal, haveTotal, skipped };
+}
+function daysUntil(ds) { return Math.round((parseLocalDate(ds) - parseLocalDate(getLocalDateString())) / 86400000); }
+
+function usersForDay(di) { return users.filter(u => u.days.includes(di)); }
+let newDays = new Set();
+
+function dayChips(selected, onToggle, id) {
+  const box = el("div", "day-chips");
+  if (id) box.id = id;
+  WEEK_ORDER.forEach(i => {
+    const b = el("button", "day-chip" + (selected.has(i) ? " on" : ""), DAY_SHORT[i]);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(selected.has(i)));
+    b.addEventListener("click", () => onToggle(i));
+    box.append(b);
+  });
+  return box;
+}
+function renderNewUserDays() {
+  const fresh = dayChips(newDays, i => {
+    if (newDays.has(i)) newDays.delete(i); else newDays.add(i);
+    renderNewUserDays();
+  }, "newUserDays");
+  document.getElementById("newUserDays").replaceWith(fresh);
+}
+function addUser() {
+  const name = userNameInput.value.trim();
+  if (!name) { userNameInput.focus(); return; }
+  if (!newDays.size) { alert("Marca al menos un día de apertura."); return; }
+  const nu = normalizeUser({ id: String(Date.now()), name, days: [...newDays].sort() });
+  users.push(nu);
+  selectedUserId = nu.id;
+  saveUsers();
+  userNameInput.value = "";
+  newDays = new Set();
+  renderNewUserDays();
+  renderUsers();
+  updateDayInfo();
+}
+function renderUsers() {
+  weekOverview.innerHTML = "";
+  WEEK_ORDER.forEach(i => {
+    const cell = el("div", "week-cell");
+    cell.append(el("strong", "", DAY_SHORT[i]));
+    const names = usersForDay(i);
+    if (names.length) names.forEach(u => cell.append(el("span", "week-name", u.name)));
+    else cell.append(el("span", "week-empty", "—"));
+    weekOverview.append(cell);
+  });
+
+  if (!users.some(u => u.id === selectedUserId)) selectedUserId = users[0] ? users[0].id : null;
+  userListEl.innerHTML = "";
+  noUsers.classList.toggle("hidden", users.length > 0);
+  users.forEach(u => {
+    const card = el("div", "user-card" + (u.id === selectedUserId ? " selected" : ""));
+    const top = el("div", "user-top");
+    const name = document.createElement("input");
+    name.type = "text"; name.className = "text-input user-name"; name.value = u.name; name.maxLength = 40;
+    name.addEventListener("change", () => {
+      u.name = name.value.trim() || u.name;
+      saveUsers(); renderUsers(); updateDayInfo();
+    });
+    const del = el("button", "danger-btn user-del", "Eliminar");
+    del.type = "button";
+    del.addEventListener("click", () => {
+      if (!confirm(`¿Eliminar a ${u.name}?`)) return;
+      users = users.filter(x => x.id !== u.id);
+      saveUsers(); renderUsers(); updateDayInfo();
+    });
+    top.append(name, del);
+
+    const st = userStatus(u);
+    const foot = el("div", "user-foot");
+    const badge = el("span", "stock-badge " + (!st ? "none" : st.shortTotal ? "short" : "ok"),
+      !st ? "Sin días asignados" : st.shortTotal ? `Faltan ${st.shortTotal} etiquetas` : "Etiquetas suficientes");
+    const view = el("button", "secondary-btn user-view", u.id === selectedUserId ? "Viendo etiquetas" : "Ver etiquetas");
+    view.type = "button";
+    view.addEventListener("click", () => { selectedUserId = u.id; renderUsers(); document.getElementById("userDetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+    foot.append(badge, view);
+
+    card.append(top, dayChips(new Set(u.days), i => {
+      u.days = u.days.includes(i) ? u.days.filter(d => d !== i) : [...u.days, i].sort();
+      saveUsers(); renderUsers(); updateDayInfo();
+    }), foot);
+    userListEl.append(card);
+  });
+  renderUserDetail();
+}
+
+function renderUserDetail() {
+  const box = document.getElementById("userDetail");
+  const u = users.find(x => x.id === selectedUserId);
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !u);
+  if (!u) return;
+
+  const st = userStatus(u);
+  box.append(el("p", "eyebrow", "MENÚ DE USUARIO"), el("h2", "", u.name));
+  box.append(el("p", "user-days-line", u.days.length
+    ? `Abre: ${WEEK_ORDER.filter(i => u.days.includes(i)).map(i => DAY_SHORT[i]).join(", ")}`
+    : "No tiene días de apertura asignados."));
+  if (!st) return;
+
+  const n = daysUntil(st.ds);
+  box.append(el("p", "user-next", `Próxima apertura: ${formatDate(st.ds)} · ${n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`}`));
+  box.append(el("div", "verdict " + (st.shortTotal ? "short" : "ok"),
+    st.shortTotal
+      ? `No le alcanzan: faltan ${st.shortTotal} etiquetas para su próxima apertura (necesita ${st.needTotal}, tiene ${st.haveTotal}).`
+      : `Le alcanzan: necesita ${st.needTotal} etiquetas y tiene ${st.haveTotal}.`));
+
+  const table = el("div", "stock-table");
+  const head = el("div", "stock-row stock-head");
+  ["Etiqueta", "Tiene", "Necesita", "Estado"].forEach(t => head.append(el("span", "", t)));
+  table.append(head);
+  STOCK_KEYS.forEach(k => {
+    const row = el("div", "stock-row");
+    const input = document.createElement("input");
+    input.type = "number"; input.min = "0"; input.step = "1"; input.inputMode = "numeric";
+    input.className = "stock-input"; input.value = u.stock[k];
+    input.addEventListener("change", () => {
+      u.stock[k] = Math.max(0, Math.floor(Number(input.value) || 0));
+      saveUsers(); renderUsers();
+    });
+    const state = st.need[k] === 0 ? el("span", "stock-state idle", "—")
+      : st.short[k] ? el("span", "stock-state short", `Faltan ${st.short[k]}`)
+      : el("span", "stock-state ok", "✓ Alcanza");
+    row.append(el("span", "stock-type", stockName(k)), input, el("span", "stock-need", String(st.need[k])), state);
+    table.append(row);
+  });
+  box.append(table);
+  if (st.skipped) box.append(el("p", "minimum-footnote", `${st.skipped} etiqueta(s) de productos con CP sin fecha capturada no se cuentan en esta revisión.`));
+  box.append(el("p", "minimum-footnote", "Lo que necesita sale del carrito guardado para ese día; si aún no lo has abierto, usa los mínimos del día (entre semana o fin de semana)."));
+
+  const done = !!u.deducted[st.ds];
+  const use = el("button", "primary-btn", done ? "Etiquetas de esa apertura ya descontadas" : `Descontar las etiquetas de la apertura del ${labelDate(st.ds)}`);
+  use.type = "button";
+  use.disabled = done || st.needTotal === 0;
+  use.addEventListener("click", () => {
+    if (!confirm(`¿Descontar ${st.needTotal} etiquetas del inventario de ${u.name}?`)) return;
+    STOCK_KEYS.forEach(k => { u.stock[k] = Math.max(0, u.stock[k] - st.need[k]); });
+    u.deducted[st.ds] = true;
+    saveUsers(); renderUsers();
+  });
+  box.append(use);
+}
+
+function updateDayInfo() {
+  const ds = cartOpeningDateInput.value;
+  if (!ds) { dayTypePill.textContent = "—"; openerInfo.textContent = ""; return; }
+  const weekend = isWeekendDate(ds);
+  dayTypePill.textContent = weekend ? "Mínimos de fin de semana (Vie–Dom)" : "Mínimos entre semana (Lun–Jue)";
+  dayTypePill.classList.toggle("weekend", weekend);
+  const names = usersForDay(dayIndex(ds)).map(u => u.name);
+  openerInfo.textContent = names.length ? `Abre: ${names.join(", ")}` : "Sin usuario asignado a este día";
+}
 
 function stepper(value, floor, onChange, label) {
   const box = el("div", "qty-control");
@@ -365,13 +708,14 @@ function createCartItem(item) {
   );
   row.append(details, stepper(st.qty, MIN_FLOOR, v => { st.qty = v; cartChanged(); }, `etiqueta de inicio de ${item.name}`));
 
-  const coolerOk = ing && ing.cooler != null && !ing.coolerHours;
+  const isCP = ing && ing.special === "CP";
+  const coolerOk = ing && ((ing.cooler != null && !ing.coolerHours) || isCP);
   const coolerRow = el("div", "cart-cooler");
   const toggle = el("label", "cooler-toggle");
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = st.cooler && coolerOk;
-  box.disabled = !coolerOk;
+  box.dataset.alwaysOff = coolerOk ? "" : "1";
   box.addEventListener("change", () => { st.cooler = box.checked; cartChanged(); });
   toggle.append(box, document.createTextNode(coolerOk ? "¿Agregar a cooler/secos?" : "Cooler/secos: sin fecha (CP)"));
   coolerRow.append(toggle);
@@ -379,17 +723,26 @@ function createCartItem(item) {
     coolerRow.append(stepper(st.coolerQty, 1, v => { st.coolerQty = v; cartChanged(); }, `etiqueta de cooler de ${item.name}`));
   }
   row.append(coolerRow);
+  if (isCP) {
+    const cp = el("div", "cart-cp");
+    const inp = document.createElement("input");
+    inp.type = "date"; inp.value = st.cpDate || ""; inp.className = "cp-date";
+    inp.addEventListener("change", () => { st.cpDate = inp.value; cartChanged(); });
+    cp.append(el("label", "", "Caducidad del proveedor (CP)"), inp);
+    row.append(cp);
+  }
   return row;
 }
 
 function renderCart() {
   cartOneList.innerHTML = "";
-  cartTwoList.innerHTML = "";
   MINIMOS.forEach(item => cartOneList.appendChild(createCartItem(item)));
 
   const total = MINIMOS.reduce((s, i) => s + cartState.items[i.name].qty, 0);
   cartCountSummary.textContent = `${total} etiquetas de inicio · ${MINIMOS.length} ingredientes`;
 
+  updateDayInfo();
+  syncLockDisabled();
   const filter = (cartSearchInput.value || "").trim().toLowerCase();
   document.querySelectorAll(".cart-item").forEach(row => {
     row.classList.toggle("filtered-out", !row.dataset.name.includes(filter));
@@ -407,12 +760,12 @@ function collectLabels() {
     const ing = INGREDIENTS.find(e => e.id === item.id);
     if (!ing) { out.manual.push(`${item.name} × ${st.qty}: sin tiempo en la tabla; confirmar antes de fechar.`); return; }
 
-    const u = buildLabel(ing, "use", open, time);
+    const u = buildLabel(ing, "use", open, time, st.cpDate);
     if (u) out.use.push({ name: item.name, spec: u, qty: st.qty });
     else out.manual.push(`${item.name} × ${st.qty}: uso ${lifeLabel(ing, "use")}; revisar procedimiento, no se asignó fecha.`);
 
     if (st.cooler) {
-      const c = buildLabel(ing, "cooler", open, time);
+      const c = buildLabel(ing, "cooler", open, time, st.cpDate);
       if (c) out.cooler.push({ name: item.name, spec: c, qty: st.coolerQty });
       else out.manual.push(`${item.name} × ${st.coolerQty} (cooler/secos): ${lifeLabel(ing, "cooler")}; revisar procedimiento.`);
     }
@@ -473,7 +826,10 @@ function renderLabelSummary() {
 
 function buildLabelCopyText() {
   const data = collectLabels();
-  const lines = [`Apertura: ${formatDate(cartOpeningDateInput.value)} ${labelTime(cartOpeningTimeInput.value)}`, ""];
+  const openers = usersForDay(dayIndex(cartOpeningDateInput.value)).map(u => u.name);
+  const lines = [`Apertura: ${formatDate(cartOpeningDateInput.value)} ${labelTime(cartOpeningTimeInput.value)}`];
+  if (openers.length) lines.push(`Abre: ${openers.join(", ")}`);
+  lines.push("");
   [["INICIO (USO)", data.use], ["COOLER / SECOS", data.cooler]].forEach(([title, list]) => {
     if (!list.length) return;
     lines.push(`== ${title} ==`);
@@ -640,131 +996,6 @@ function updateResult() {
 
 
 
-function populatePortionIngredients() {
-  portionIngredient.innerHTML = "";
-
-  INGREDIENTS.forEach(ingredient => {
-    const option = document.createElement("option");
-    option.value = ingredient.id;
-    option.textContent = ingredient.name;
-
-    if (ingredient.id === "pepperoni") {
-      option.selected = true;
-    }
-
-    portionIngredient.appendChild(option);
-  });
-}
-
-function renderBagList() {
-  bagList.innerHTML = "";
-
-  INGREDIENTS.forEach(ingredient => {
-    const row = document.createElement("div");
-    row.className = "bag-item";
-
-    const bag = BAG_SIZES[ingredient.id];
-
-    row.innerHTML = `
-      <strong>${ingredient.name}</strong>
-      <span>${bag ? `${bag} kg / bolsa` : "Por definir"}</span>
-    `;
-
-    bagList.appendChild(row);
-  });
-}
-
-function calculatePortion() {
-  const ingredient = INGREDIENTS.find(
-    item => item.id === portionIngredient.value
-  );
-
-  const requestedKg = Number(requestedKgInput.value);
-  const veggieGrams = Number(veggieGramsInput.value);
-
-  if (!ingredient || !requestedKg || requestedKg <= 0) {
-    alert("Escribe una cantidad válida de kg.");
-    return;
-  }
-
-  if (!veggieGrams || veggieGrams <= 0) {
-    alert("Escribe un gramaje válido por veggie.");
-    return;
-  }
-
-  const bagKg = BAG_SIZES[ingredient.id];
-
-  if (!bagKg) {
-    portionResult.classList.remove("hidden");
-    portionName.textContent = ingredient.name;
-    bagsToOpen.textContent = "—";
-    requestedKgResult.textContent = `${requestedKg} kg`;
-    openedKgResult.textContent = "Por definir";
-    useVeggiesResult.textContent = Math.ceil((requestedKg * 1000) / veggieGrams);
-    coolerKgResult.textContent = "Por definir";
-    coolerVeggiesResult.textContent = "Por definir";
-    lastBagResult.textContent = "Falta gramaje de bolsa";
-
-    portionNote.textContent =
-      `Todavía no tengo registrado cuántos kg trae una bolsa de ${ingredient.name}. ` +
-      `Cuando pongamos ese dato, la app calculará automáticamente bolsas, sobrante y veggies a cooler.`;
-
-    return;
-  }
-
-  /*
-    Ejemplo:
-    Pedido = 10 kg
-    Bolsa = 8 kg
-
-    Bolsas = ceil(10 / 8) = 2
-    Total abierto = 16 kg
-    Sobrante = 16 - 10 = 6 kg
-
-    Veggies de 500 g:
-    Uso = 10 / 0.5 = 20
-    Cooler = 6 / 0.5 = 12
-  */
-
-  const bags = Math.ceil(requestedKg / bagKg);
-  const openedKg = bags * bagKg;
-  const coolerKg = openedKg - requestedKg;
-
-  const useVeggies = Math.ceil((requestedKg * 1000) / veggieGrams);
-  const coolerVeggies = Math.floor((coolerKg * 1000) / veggieGrams);
-
-  const lastBagUsedKg = Math.min(
-    bagKg,
-    Math.max(0, requestedKg - ((bags - 1) * bagKg))
-  );
-
-  const lastBagRemainingKg = bagKg - lastBagUsedKg;
-
-  portionName.textContent = ingredient.name;
-  bagsToOpen.textContent = bags;
-  requestedKgResult.textContent = `${formatKg(requestedKg)} kg`;
-  openedKgResult.textContent = `${formatKg(openedKg)} kg`;
-  useVeggiesResult.textContent = `${useVeggies}`;
-  coolerKgResult.textContent = `${formatKg(coolerKg)} kg`;
-  coolerVeggiesResult.textContent = `${coolerVeggies}`;
-  lastBagResult.textContent = `${formatKg(lastBagRemainingKg)} kg`;
-
-  portionNote.innerHTML =
-    `<strong>${bags} bolsa${bags === 1 ? "" : "s"}</strong> de ${bagKg} kg = ` +
-    `<strong>${formatKg(openedKg)} kg</strong> abiertos. ` +
-    `De ahí: <strong>${useVeggies} veggies</strong> (${formatKg(requestedKg)} kg) ` +
-    `van a uso y <strong>${coolerVeggies} veggies</strong> ` +
-    `(${formatKg(coolerKg)} kg) quedan para cooler.`;
-
-  portionResult.classList.remove("hidden");
-}
-
-function formatKg(value) {
-  return Number.isInteger(value)
-    ? String(value)
-    : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-}
-
 /*
 ====================================================
 TABS
@@ -781,7 +1012,7 @@ document.querySelectorAll(".tab").forEach(tab => {
 
     const activeTab = tab.dataset.tab;
     document.getElementById("fechadosTab").classList.toggle("hidden", activeTab !== "fechados");
-    document.getElementById("porcionTab").classList.toggle("hidden", activeTab !== "porcion");
+    document.getElementById("usuariosTab").classList.toggle("hidden", activeTab !== "usuarios");
     document.getElementById("carritoTab").classList.toggle("hidden", activeTab !== "carrito");
   });
 });
@@ -792,17 +1023,33 @@ EVENTOS
 ====================================================
 */
 
-function setDate(value) {
+/* source: "fechados" (consulta) o "cart". Con el carrito bloqueado, consultar
+   otra fecha/hora en Fechados NO toca el carrito. */
+function setDate(value, source) {
+  if (source === "cart") {
+    if (locked) return;
+    cartOpeningDateInput.value = value;
+    openingDateInput.value = value;
+    updateResult();
+    refreshCart();
+    return;
+  }
   openingDateInput.value = value;
-  cartOpeningDateInput.value = value;
   updateResult();
-  refreshCart();
+  if (!locked) { cartOpeningDateInput.value = value; refreshCart(); }
 }
-function setTime(value) {
+function setTime(value, source) {
+  if (source === "cart") {
+    if (locked) return;
+    cartOpeningTimeInput.value = value;
+    openingTimeInput.value = value;
+    updateResult();
+    renderLabelSummary();
+    return;
+  }
   openingTimeInput.value = value;
-  cartOpeningTimeInput.value = value;
   updateResult();
-  renderLabelSummary();
+  if (!locked) { cartOpeningTimeInput.value = value; renderLabelSummary(); }
 }
 function offsetDate(offset) {
   const date = new Date();
@@ -810,17 +1057,17 @@ function offsetDate(offset) {
   return getLocalDateString(date);
 }
 
-openingDateInput.addEventListener("change", () => setDate(openingDateInput.value));
-cartOpeningDateInput.addEventListener("change", () => setDate(cartOpeningDateInput.value));
-openingTimeInput.addEventListener("change", () => setTime(openingTimeInput.value));
-cartOpeningTimeInput.addEventListener("change", () => setTime(cartOpeningTimeInput.value));
+openingDateInput.addEventListener("change", () => setDate(openingDateInput.value, "fechados"));
+cartOpeningDateInput.addEventListener("change", () => setDate(cartOpeningDateInput.value, "cart"));
+openingTimeInput.addEventListener("change", () => setTime(openingTimeInput.value, "fechados"));
+cartOpeningTimeInput.addEventListener("change", () => setTime(cartOpeningTimeInput.value, "cart"));
 searchInput.addEventListener("input", () => renderIngredients(searchInput.value));
-todayBtn.addEventListener("click", () => setDate(getLocalDateString()));
+todayBtn.addEventListener("click", () => setDate(getLocalDateString(), "fechados"));
 
 document.querySelectorAll("[data-offset]").forEach(b =>
-  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.offset)))));
+  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.offset)), "fechados")));
 document.querySelectorAll("[data-cart-offset]").forEach(b =>
-  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.cartOffset)))));
+  b.addEventListener("click", () => setDate(offsetDate(Number(b.dataset.cartOffset)), "cart")));
 
 clearBtn.addEventListener("click", () => {
   selectedIngredientId = null;
@@ -828,9 +1075,16 @@ clearBtn.addEventListener("click", () => {
   renderIngredients(searchInput.value);
 });
 
-calculatePortionBtn.addEventListener("click", calculatePortion);
 resetCartBtn.addEventListener("click", resetCartToMinimums);
 cartSearchInput.addEventListener("input", renderCart);
+lockBtn.addEventListener("click", toggleLock);
+addUserBtn.addEventListener("click", addUser);
+userNameInput.addEventListener("keydown", e => { if (e.key === "Enter") addUser(); });
+editMinBtn.addEventListener("click", () => {
+  const open = !minEditor.classList.toggle("hidden");
+  editMinBtn.textContent = open ? "Cerrar mínimos" : "Editar mínimos";
+  if (open) renderMinEditor();
+});
 
 copyLabelsBtn.addEventListener("click", async () => {
   const text = buildLabelCopyText();
@@ -844,11 +1098,17 @@ copyLabelsBtn.addEventListener("click", async () => {
 });
 
 
-openingDateInput.value = getLocalDateString();
-cartOpeningDateInput.value = openingDateInput.value;
-openingTimeInput.value = getNowTime();
-cartOpeningTimeInput.value = openingTimeInput.value;
-populatePortionIngredients();
-renderBagList();
-renderIngredients();
-refreshCart();
+async function boot() {
+  await loadUsers();
+  openingDateInput.value = getLocalDateString();
+  cartOpeningDateInput.value = openingDateInput.value;
+  openingTimeInput.value = getNowTime();
+  cartOpeningTimeInput.value = openingTimeInput.value;
+  renderIngredients();
+  locked = storeGet(LOCK_STORAGE_KEY, false) === true;
+  renderNewUserDays();
+  renderUsers();
+  refreshCart();
+  applyLock();
+}
+boot();
