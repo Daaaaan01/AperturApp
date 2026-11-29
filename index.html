@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AperturApp">
+  <meta name="format-detection" content="telephone=no">
   <title>Control de aperturas</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,12 +19,15 @@
         <h1>AperturApp</h1>
         
       </div>
-      <button id="todayBtn" class="icon-btn" title="Usar fecha de hoy">Hoy</button>
+      <div class="header-actions">
+        <button id="lockBtn" class="icon-btn lock-btn" type="button" aria-pressed="false" title="Bloquear el carrito para no perder cambios">🔓 Bloquear</button>
+        <button id="todayBtn" class="icon-btn" title="Usar fecha de hoy">Hoy</button>
+      </div>
     </header>
 
     <nav class="tabs" aria-label="Secciones">
       <button class="tab active" data-tab="fechados">Fechados</button>
-      <button class="tab" data-tab="porcion">Porcionado</button>
+      <button class="tab" data-tab="usuarios">Usuarios</button>
       <button class="tab" data-tab="carrito">Carrito</button>
     </nav>
 
@@ -88,82 +96,40 @@
 
     </section>
 
-    <section id="porcionTab" class="tab-panel hidden">
+    <section id="usuariosTab" class="tab-panel hidden">
       <section class="card">
         <div class="section-title">
           <div>
-            <h2>Porcionado / Veggies</h2>
-            <p>Calcula bolsas abiertas, veggies en uso y sobrante a cooler.</p>
+            <h2>Nuevo usuario</h2>
+            <p>Crea al usuario y marca los días de la semana en que abre.</p>
           </div>
         </div>
-
-        <label for="portionIngredient">Ingrediente</label>
-        <select id="portionIngredient"></select>
-
-        <div class="two-inputs">
-          <div>
-            <label for="requestedKg">Kg pedidos</label>
-            <input id="requestedKg" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Ej. 10">
-          </div>
-          <div>
-            <label for="veggieGrams">Gramos por veggie</label>
-            <input id="veggieGrams" type="number" min="1" step="50" value="500" inputmode="numeric">
-          </div>
-        </div>
-
-        <button id="calculatePortionBtn" class="primary-btn">Calcular</button>
+        <label for="userName">Nombre</label>
+        <input id="userName" type="text" class="text-input" placeholder="Ej. Juan" autocomplete="off" maxlength="40">
+        <label class="days-label">Días de apertura</label>
+        <div id="newUserDays" class="day-chips"></div>
+        <button id="addUserBtn" class="primary-btn" type="button">Agregar usuario</button>
       </section>
 
-      <section id="portionResult" class="card portion-result hidden">
-        <div class="result-header">
-          <div>
-            <p class="eyebrow">CÁLCULO</p>
-            <h2 id="portionName">Pepperoni</h2>
-          </div>
-          <span class="badge">LISTO</span>
-        </div>
-
-        <div class="big-number">
-          <strong id="bagsToOpen">—</strong>
-          <span>bolsas a abrir</span>
-        </div>
-
-        <div class="portion-grid">
-          <div class="portion-box">
-            <span>Pedido</span>
-            <strong id="requestedKgResult">—</strong>
-          </div>
-          <div class="portion-box">
-            <span>Total abierto</span>
-            <strong id="openedKgResult">—</strong>
-          </div>
-          <div class="portion-box">
-            <span>Veggies en uso</span>
-            <strong id="useVeggiesResult">—</strong>
-          </div>
-          <div class="portion-box">
-            <span>Sobrante a cooler</span>
-            <strong id="coolerKgResult">—</strong>
-          </div>
-          <div class="portion-box">
-            <span>Veggies a cooler</span>
-            <strong id="coolerVeggiesResult">—</strong>
-          </div>
-          <div class="portion-box">
-            <span>Sobrante por bolsa</span>
-            <strong id="lastBagResult">—</strong>
-          </div>
-        </div>
-
-        <div class="calculation-note" id="portionNote"></div>
-      </section>
-
-      <section class="card bag-list-card">
+      <section class="card">
         <div class="section-title">
-          <h2>Gramaje por bolsa</h2>
+          <div>
+            <h2>Quién abre cada día</h2>
+            <p>Vista semanal según los días asignados.</p>
+          </div>
         </div>
-        <div id="bagList" class="bag-list"></div>
+        <div id="weekOverview" class="week-overview"></div>
       </section>
+
+      <section class="card">
+        <div class="section-title">
+          <h2>Usuarios</h2>
+        </div>
+        <div id="userList" class="user-list"></div>
+        <p id="noUsers" class="empty hidden">Todavía no hay usuarios.</p>
+      </section>
+
+      <section id="userDetail" class="card user-detail hidden"></section>
     </section>
 
     <section id="carritoTab" class="tab-panel hidden">
@@ -171,9 +137,10 @@
         <div class="section-title">
           <div>
             <h2>Carrito de apertura</h2>
-            <p>Se crean las etiquetas de inicio (uso). En fin de semana se cargan más; puedes bajarlas hasta 1. Marca “¿Agregar a cooler/secos?” para crear también esas etiquetas.</p>
+            <p>Los mínimos cambian en viernes, sábado y domingo. Marca “¿Agregar a cooler/secos?” para crear también esas etiquetas. En productos con CP escribe la caducidad del proveedor.</p>
           </div>
         </div>
+        <div id="lockNote" class="lock-note hidden">🔒 Carrito bloqueado: tus cambios se conservan aunque consultes otros productos en Fechados.</div>
         <label for="cartOpeningDate">Día de apertura</label>
         <input id="cartOpeningDate" type="date">
         <label for="cartOpeningTime" class="time-label">Hora de apertura</label>
@@ -183,6 +150,10 @@
           <button class="secondary-btn" data-cart-offset="-1">Ayer</button>
           <button class="secondary-btn" data-cart-offset="1">Mañana</button>
         </div>
+        <div class="day-info">
+          <span id="dayTypePill" class="day-pill">—</span>
+          <span id="openerInfo" class="opener-info"></span>
+        </div>
       </section>
 
       <section class="card">
@@ -191,16 +162,21 @@
             <h2>Ingredientes mínimos</h2>
             <p id="cartCountSummary">Etiquetas de inicio</p>
           </div>
-          <button id="resetCartBtn" class="secondary-btn compact-btn">Restablecer mínimos</button>
+          <div class="topline-btns">
+            <button id="editMinBtn" class="secondary-btn compact-btn" type="button">Editar mínimos</button>
+            <button id="resetCartBtn" class="secondary-btn compact-btn" type="button">Restablecer</button>
+          </div>
         </div>
         <div class="search-wrap">
           <span>⌕</span>
           <input id="cartSearch" type="search" placeholder="Buscar en el carrito..." autocomplete="off">
         </div>
-        <div class="cart-group-title">Mínimo 1 de cada uno</div>
+        <div id="minEditor" class="min-editor hidden">
+          <div class="min-editor-head"><span>Producto</span><span>Lun–Jue</span><span>Vie–Dom</span></div>
+          <div id="minEditorList"></div>
+          <p class="minimum-footnote">Los cambios se guardan en este iPad y se aplican al carrito del día actual.</p>
+        </div>
         <div id="cartOneList" class="cart-list"></div>
-        <div class="cart-group-title">Mínimo 2 de cada uno</div>
-        <div id="cartTwoList" class="cart-list"></div>
         <p class="minimum-footnote">Las cantidades son unidades/porciones a preparar, no bolsas cerradas. Ajusta cada cantidad según la apertura real.</p>
       </section>
 
